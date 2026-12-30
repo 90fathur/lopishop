@@ -6,15 +6,38 @@
 </a>
 
 <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:28px;margin-bottom:20px;">
-    <div style="min-height:310px;border-radius:16px;background:linear-gradient(135deg,#f0fdfa,#e2e8f0);display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:4.2rem;overflow:hidden;position:relative;">
-        <?php if (!empty($product['image'])): ?>
-            <img src="<?= esc($product['image']) ?>" alt="<?= esc($product['name']) ?>" style="width:100%;height:100%;object-fit:cover;">
-        <?php else: ?>
-            <i class="fa-solid fa-bag-shopping"></i>
+    <?php
+        $galList = !empty($gallery) ? $gallery : (!empty($product['image']) ? [['image_url' => $product['image']]] : []);
+    ?>
+    <div>
+        <div style="min-height:310px;border-radius:16px;background:#f4f4f5;display:flex;align-items:center;justify-content:center;color:#a1a1aa;font-size:4.2rem;overflow:hidden;position:relative;">
+            <?php if (!empty($galList)): ?>
+                <img id="mainProdImg" src="<?= esc($galList[0]['image_url']) ?>" alt="<?= esc($product['name']) ?>" style="width:100%;height:340px;object-fit:cover;display:block;">
+            <?php else: ?>
+                <i class="fa-solid fa-bag-shopping"></i>
+            <?php endif; ?>
+            <span style="position:absolute;top:12px;left:12px;background:rgba(24,24,27,0.85);color:#fde68a;padding:4px 10px;border-radius:999px;font-size:0.72rem;font-weight:800;">
+                <i class="fa-solid fa-bolt"></i> Siap Kirim Maijek
+            </span>
+        </div>
+        <?php if (count($galList) > 1): ?>
+            <div style="display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding-bottom:4px;">
+                <?php foreach ($galList as $gi => $gimg): ?>
+                    <img src="<?= esc($gimg['image_url']) ?>"
+                         onclick="switchProdImg(this)"
+                         class="prod-thumb <?= $gi === 0 ? 'active' : '' ?>"
+                         alt="Foto <?= $gi + 1 ?>"
+                         style="width:66px;height:66px;object-fit:cover;border-radius:10px;cursor:pointer;flex-shrink:0;border:2px solid <?= $gi === 0 ? '#d9480f' : '#e5e7eb' ?>;">
+                <?php endforeach; ?>
+            </div>
+            <script>
+            function switchProdImg(el) {
+                document.getElementById('mainProdImg').src = el.src;
+                document.querySelectorAll('.prod-thumb').forEach(t => t.style.borderColor = '#e5e7eb');
+                el.style.borderColor = '#d9480f';
+            }
+            </script>
         <?php endif; ?>
-        <span style="position:absolute;top:12px;left:12px;background:rgba(15,23,42,0.85);color:#fde68a;padding:4px 10px;border-radius:999px;font-size:0.72rem;font-weight:800;">
-            <i class="fa-solid fa-bolt"></i> Siap Kirim Maijek
-        </span>
     </div>
     <div style="display:flex;flex-direction:column;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">

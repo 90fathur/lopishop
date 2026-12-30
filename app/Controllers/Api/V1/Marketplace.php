@@ -83,9 +83,25 @@ class Marketplace extends BaseController
             ->get()
             ->getResultArray();
 
+        $images = [];
+        if ($db->tableExists('product_images')) {
+            $imgRows = $db->table('product_images')
+                ->select('id, image_url, is_primary, sort_order')
+                ->where('product_id', (int)$p['id'])
+                ->orderBy('is_primary', 'DESC')
+                ->orderBy('sort_order', 'ASC')
+                ->get()
+                ->getResultArray();
+            $images = $imgRows;
+        }
+        if (empty($images) && !empty($p['image'])) {
+            $images = [['id' => 0, 'image_url' => (string)$p['image'], 'is_primary' => 1, 'sort_order' => 0]];
+        }
+
         return $this->response->setJSON([
             'ok'         => true,
             'product'    => $p,
+            'images'     => $images,
             'reviews'    => $reviews,
             'avg_rating' => !empty($reviews) ? round(array_sum(array_column($reviews, 'rating')) / count($reviews), 1) : 4.9,
         ]);

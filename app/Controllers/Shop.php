@@ -46,10 +46,25 @@ class Shop extends BaseController
             $avgRating = round(array_sum(array_column($reviews, 'rating')) / count($reviews), 1);
         }
 
+        $gallery = [];
+        if ($db->tableExists('product_images')) {
+            $gallery = $db->table('product_images')
+                ->where('product_id', (int)$product['id'])
+                ->orderBy('is_primary', 'DESC')
+                ->orderBy('sort_order', 'ASC')
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+        }
+        if (empty($gallery) && !empty($product['image'])) {
+            $gallery = [['image_url' => (string)$product['image'], 'is_primary' => 1]];
+        }
+
         $ogPrice = 'Rp ' . number_format((float)$product['final_price'], 0, ',', '.');
         return view('shop/product', [
             'title'      => $product['name'] . ' | LopiShop',
             'product'    => $product,
+            'gallery'    => $gallery,
             'cartCount'  => array_sum(array_column($cart, 'qty')),
             'inWishlist' => $inWishlist,
             'reviews'    => $reviews,

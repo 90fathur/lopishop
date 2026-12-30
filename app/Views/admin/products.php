@@ -24,7 +24,8 @@
         <div><label style="font-size:11px;font-weight:600;">Promo s/d Tanggal</label><input type="date" name="promo_end" class="inp"></div>
         <div><label style="font-size:11px;font-weight:600;">Stok *</label><input type="number" name="stock" required min="0" class="inp" value="20"></div>
         <div><label style="font-size:11px;font-weight:600;">Berat (gram)</label><input type="number" name="weight_grams" min="100" class="inp" value="500"></div>
-        <div><label style="font-size:11px;font-weight:600;">Upload Foto (JPG/PNG/WebP)</label><input type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="inp" style="padding:4px 6px;"></div>
+        <div><label style="font-size:11px;font-weight:600;">Foto Utama (JPG/PNG/WebP)</label><input type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="inp" style="padding:4px 6px;"></div>
+        <div><label style="font-size:11px;font-weight:600;">Foto Galeri Tambahan (Bisa Banyak)</label><input type="file" name="gallery_files[]" accept=".jpg,.jpeg,.png,.webp" multiple class="inp" style="padding:4px 6px;"></div>
         <div><label style="font-size:11px;font-weight:600;">Atau URL Foto</label><input type="url" name="image" class="inp" placeholder="https://..."></div>
         <div style="grid-column:1 / -1;display:flex;gap:8px;align-items:end;flex-wrap:wrap;">
             <div style="flex:1;min-width:220px;"><label style="font-size:11px;font-weight:600;">Deskripsi</label><input type="text" name="description" class="inp" placeholder="Deskripsi singkat produk..."></div>
@@ -94,6 +95,7 @@
                             "weight_grams" => (int)$p["weight_grams"],
                             "description" => (string)($p["description"] ?? ""),
                             "image" => (string)($p["image"] ?? ""),
+                            "gallery" => $p["gallery"] ?? [],
                         ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'><i class="fa-solid fa-pen"></i> Edit</button>
                         <form method="post" action="<?= base_url('admin/products/' . $p['id'] . '/toggle') ?>" style="display:inline;">
                             <button type="submit" class="btn <?= !empty($p['is_active']) ? 'btn-warn' : 'btn-ok' ?>">
@@ -138,8 +140,10 @@
                 </div>
             </div>
             <div style="margin-bottom:8px;"><label style="font-size:11px;font-weight:600;">Deskripsi</label><textarea name="description" id="edDesc" rows="2" class="inp"></textarea></div>
-            <div style="margin-bottom:8px;"><label style="font-size:11px;font-weight:600;">Ganti Foto (Upload)</label><input type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="inp"></div>
-            <div style="margin-bottom:12px;"><label style="font-size:11px;font-weight:600;">Atau URL Foto</label><input type="text" name="image" id="edImage" class="inp"></div>
+            <div style="margin-bottom:8px;"><label style="font-size:11px;font-weight:600;">Ganti Foto Utama (Upload)</label><input type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="inp"></div>
+            <div style="margin-bottom:8px;"><label style="font-size:11px;font-weight:600;">Tambah Foto Galeri (Bisa Pilih Banyak Sekaligus)</label><input type="file" name="gallery_files[]" accept=".jpg,.jpeg,.png,.webp" multiple class="inp"></div>
+            <div id="edGalleryWrap" style="margin-bottom:8px;"></div>
+            <div style="margin-bottom:12px;"><label style="font-size:11px;font-weight:600;">Atau URL Foto Utama</label><input type="text" name="image" id="edImage" class="inp"></div>
             <div style="display:flex;justify-content:flex-end;gap:8px;">
                 <button type="button" class="btn" onclick="closeEditModal()">Batal</button>
                 <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
@@ -159,7 +163,35 @@ function openEditModal(p) {
     document.getElementById('edCat').value = p.category_id;
     document.getElementById('edDesc').value = p.description;
     document.getElementById('edImage').value = p.image;
+    renderEditGallery(p.gallery || []);
     document.getElementById('editModal').style.display = 'flex';
+}
+function renderEditGallery(list) {
+    const wrap = document.getElementById('edGalleryWrap');
+    if (!list.length) { wrap.innerHTML = ''; return; }
+    let html = '<div style="font-size:11px;font-weight:600;margin-bottom:4px;">Galeri Saat Ini (' + list.length + ' foto)</div><div style="display:flex;gap:8px;flex-wrap:wrap;">';
+    list.forEach(img => {
+        html += '<div id="gimg-' + img.id + '" style="border:1.5px solid ' + (img.is_primary ? '#d9480f' : '#e5e7eb') + ';border-radius:8px;padding:4px;background:#fff;text-align:center;width:82px;">'
+            + '<img src="' + img.image_url + '" style="width:72px;height:56px;object-fit:cover;border-radius:5px;display:block;margin-bottom:4px;">'
+            + (img.is_primary
+                ? '<div style="font-size:9px;font-weight:800;color:#d9480f;">UTAMA</div>'
+                : '<button type="button" onclick="setPrimaryImg(' + img.id + ')" style="font-size:9px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;background:#f8fafc;cursor:pointer;margin-right:2px;">Utama</button>')
+            + '<button type="button" onclick="deleteGalleryImg(' + img.id + ')" style="font-size:9px;padding:2px 4px;border:1px solid #fca5a5;border-radius:4px;background:#fee2e2;color:#991b1b;cursor:pointer;">Hapus</button>'
+            + '</div>';
+    });
+    html += '</div>';
+    wrap.innerHTML = html;
+}
+async function deleteGalleryImg(id) {
+    if (!confirm('Hapus foto ini dari galeri?')) return;
+    const res = await fetch('<?= base_url('admin/products/images') ?>/' + id + '/delete', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) { const el = document.getElementById('gimg-' + id); if (el) el.remove(); }
+}
+async function setPrimaryImg(id) {
+    const res = await fetch('<?= base_url('admin/products/images') ?>/' + id + '/primary', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) location.reload();
 }
 function closeEditModal() {
     document.getElementById('editModal').style.display = 'none';

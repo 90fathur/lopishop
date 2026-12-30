@@ -239,6 +239,79 @@ class Manage extends BaseController
         return base_url('uploads/products/' . $newName);
     }
 
+    private function saveGalleryUploads(int $productId, ?string $primaryUrl = null): array
+    {
+        $db = Database::connect();
+        if (!$db->tableExists('product_images')) {
+            return [];
+        }
+        $dir = FCPATH . 'uploads/products/';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $now = date('Y-m-d H:i:s');
+        $saved = [];
+
+        $existingMax = (int)($db->table('product_images')
+            ->selectMax('sort_order', 'm')
+            ->where('product_id', $productId)
+            ->get()->getRowArray()['m'] ?? -1);
+        $hasPrimary = $db->table('product_images')
+            ->where('product_id', $productId)
+            ->where('is_primary', 1)
+            ->countAllResults() > 0;
+
+        if ($primaryUrl !== null && $primaryUrl !== '') {
+            $dup = $db->table('product_images')->where('product_id', $productId)->where('image_url', $primaryUrl)->countAllResults();
+            if ($dup === 0) {
+                $db->table('product_images')->where('product_id', $productId)->update(['is_primary' => 0]);
+                $db->table('product_images')->insert([
+                    'product_id' => $productId,
+                    'image_url'  => $primaryUrl,
+                    'sort_order' => 0,
+                    'is_primary' => 1,
+                    'created_at' => $now,
+                ]);
+                $hasPrimary = true;
+                $saved[] = $primaryUrl;
+            }
+        }
+
+        $files = $this->request->getFileMultiple('gallery_files');
+        if (is_array($files)) {
+            $order = max(0, $existingMax) + 1;
+            foreach ($files as $f) {
+                if (!$f || !$f->isValid() || $f->hasMoved()) {
+                    continue;
+                }
+                $ext = strtolower($f->getExtension());
+                if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    continue;
+                }
+                if ($f->getSizeByUnit('mb') > 3) {
+                    continue;
+                }
+                $newName = 'prod_' . $productId . '_' . date('ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+                $f->move($dir, $newName);
+                $url = base_url('uploads/products/' . $newName);
+                $isPrim = !$hasPrimary ? 1 : 0;
+                $db->table('product_images')->insert([
+                    'product_id' => $productId,
+                    'image_url'  => $url,
+                    'sort_order' => $order++,
+                    'is_primary' => $isPrim,
+                    'created_at' => $now,
+                ]);
+                if ($isPrim === 1) {
+                    $hasPrimary = true;
+                }
+                $saved[] = $url;
+            }
+        }
+
+        return $saved;
+    }
+
     // ==================== PRODUK ====================
     public function products()
     {
@@ -273,6 +346,29 @@ class Manage extends BaseController
         }
 
         $categories = $db->table('categories')->orderBy('sort_order', 'ASC')->get()->getResultArray();
+
+        $galleryMap = [];
+        if ($db->tableExists('product_images') && !empty($products)) {
+            $pIds = array_map('intval', array_column($products, 'id'));
+            $gRows = $db->table('product_images')
+                ->whereIn('product_id', $pIds)
+                ->orderBy('is_primary', 'DESC')
+                ->orderBy('sort_order', 'ASC')
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+            foreach ($gRows as $gr) {
+                $galleryMap[(int)$gr['product_id']][] = [
+                    'id'         => (int)$gr['id'],
+                    'image_url'  => (string)$gr['image_url'],
+                    'is_primary' => (int)$gr['is_primary'],
+                ];
+            }
+        }
+        foreach ($products as &$pr) {
+            $pr['gallery'] = $galleryMap[(int)$pr['id']] ?? [];
+        }
+        unset($pr);
 
         return view('admin/products', [
             'title'       => 'Kelola Produk | LopiShop',
@@ -329,6 +425,11 @@ class Manage extends BaseController
             'created_at'   => $now,
             'updated_at'   => $now,
         ]);
+        $newProductId = (int)$db->insertID();
+        $gallerySaved = $this->saveGalleryUploads($newProductId, $imageUrl);
+        if ($imageUrl === null && !empty($gallerySaved)) {
+            $db->table('products')->where('id', $newProductId)->update(['image' => $gallerySaved[0]]);
+        }
         return redirect()->to('/admin/products')->with('success', "Produk '{$name}' berhasil ditambahkan.");
     }
 
@@ -365,7 +466,59 @@ class Manage extends BaseController
             'image'        => $imageUrl,
             'updated_at'   => date('Y-m-d H:i:s'),
         ]);
-        return redirect()->to('/admin/products')->with('success', 'Produk berhasil diperbarui.');
+        $gallerySaved = $this->saveGalleryUploads($id, $uploadedUrl ?: ($imageInput !== '' ? $imageInput : null));
+        if (empty($imageUrl) && !empty($gallerySaved)) {
+            $db->table('products')->where('id', $id)->update(['image' => $gallerySaved[0]]);
+        }
+        return redirect()->to('/admin/products')->with('success', 'Produk & galeri foto berhasil diperbarui.');
+    }
+
+    public function deleteProductImage(int $imageId)
+    {
+        if ($r = $this->guard()) return $r;
+        $db = Database::connect();
+        $img = $db->table('product_images')->where('id', $imageId)->get()->getRowArray();
+        if (!$img) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Foto tidak ditemukan.']);
+        }
+        $pid = (int)$img['product_id'];
+        $p = $db->table('products')->where('id', $pid)->get()->getRowArray();
+        if ($p && $this->isSeller() && !in_array((int)$p['store_id'], $this->sellerStoreIds(), true)) {
+            return $this->response->setStatusCode(403)->setJSON(['ok' => false, 'message' => 'Tidak punya akses.']);
+        }
+
+        $db->table('product_images')->where('id', $imageId)->delete();
+        // If deleted image was primary, promote next available image
+        if (!empty($img['is_primary']) || ($p && ($p['image'] ?? '') === $img['image_url'])) {
+            $next = $db->table('product_images')->where('product_id', $pid)->orderBy('sort_order', 'ASC')->orderBy('id', 'ASC')->get()->getRowArray();
+            if ($next) {
+                $db->table('product_images')->where('id', (int)$next['id'])->update(['is_primary' => 1]);
+                $db->table('products')->where('id', $pid)->update(['image' => $next['image_url']]);
+            } else {
+                $db->table('products')->where('id', $pid)->update(['image' => null]);
+            }
+        }
+        return $this->response->setJSON(['ok' => true]);
+    }
+
+    public function setPrimaryProductImage(int $imageId)
+    {
+        if ($r = $this->guard()) return $r;
+        $db = Database::connect();
+        $img = $db->table('product_images')->where('id', $imageId)->get()->getRowArray();
+        if (!$img) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Foto tidak ditemukan.']);
+        }
+        $pid = (int)$img['product_id'];
+        $p = $db->table('products')->where('id', $pid)->get()->getRowArray();
+        if ($p && $this->isSeller() && !in_array((int)$p['store_id'], $this->sellerStoreIds(), true)) {
+            return $this->response->setStatusCode(403)->setJSON(['ok' => false, 'message' => 'Tidak punya akses.']);
+        }
+
+        $db->table('product_images')->where('product_id', $pid)->update(['is_primary' => 0]);
+        $db->table('product_images')->where('id', $imageId)->update(['is_primary' => 1]);
+        $db->table('products')->where('id', $pid)->update(['image' => $img['image_url']]);
+        return $this->response->setJSON(['ok' => true]);
     }
 
     public function toggleProduct(int $id)

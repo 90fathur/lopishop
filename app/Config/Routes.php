@@ -94,6 +94,8 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
     $routes->post('products/(:num)/update', 'Manage::updateProduct/$1');
     $routes->post('products/(:num)/toggle', 'Manage::toggleProduct/$1');
     $routes->post('products/(:num)/delete', 'Manage::deleteProduct/$1');
+    $routes->post('products/images/(:num)/delete', 'Manage::deleteProductImage/$1');
+    $routes->post('products/images/(:num)/primary', 'Manage::setPrimaryProductImage/$1');
 
     // Banner Promo & Voucher Diskon
     $routes->get('promos', 'Promo::index');
