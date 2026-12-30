@@ -99,7 +99,7 @@
         </div>
         <form id="adminChatForm" onsubmit="return sendAdminReply(event)" style="display:none;padding:12px;border-top:1px solid var(--border);gap:8px;background:#fff;">
             <input type="text" id="adminChatInput" placeholder="Tulis balasan untuk pembeli..." autocomplete="off" style="flex:1;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-family:inherit;font-size:0.86rem;">
-            <button type="submit" class="btn-primary" style="padding:10px 16px;"><i class="fa-solid fa-paper-plane"></i> Kirim</button>
+            <button type="submit" class="btn btn-primary" style="padding:10px 16px;border-radius:10px;"><i class="fa-solid fa-paper-plane"></i> Kirim</button>
         </form>
     </div>
 </div>

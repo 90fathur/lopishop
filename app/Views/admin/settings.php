@@ -99,7 +99,9 @@
             <input type="text" name="cloudchat_api_key" value="<?= esc($settings['cloudchat_api_key'] ?? '') ?>" placeholder="Tempel API Key CloudChat" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-family:monospace;font-size:0.82rem;">
         </div>
 
-        <button type="submit" class="btn-primary">Simpan Pengaturan</button>
+        <button type="submit" class="btn btn-primary" style="padding:10px 20px;font-size:0.86rem;border-radius:10px;font-weight:700;box-shadow:0 4px 12px rgba(217,72,15,0.22);">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan
+        </button>
     </form>
 
     <form method="post" action="<?= base_url('admin/settings/test-wa') ?>" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
