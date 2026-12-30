@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Controllers\Api\V1;
+
+use App\Controllers\BaseController;
+use App\Libraries\Shipping\ShippingManager;
+use Config\Database;
+
+/**
+ * REST API v1 LopiShop — siap dikonsumsi oleh Aplikasi Android (Flutter) LopiShop.
+ */
+class Marketplace extends BaseController
+{
+    public function bootstrap()
+    {
+        $db = Database::connect();
+        return $this->response->setJSON([
+            'ok' => true,
+            'app' => [
+                'name'    => 'LopiShop',
+                'tagline' => 'Belanja Lokal, Kirim ke Mana Saja',
+                'version' => '1.0.0',
+            ],
+            'categories'       => $db->table('categories')->where('is_active', 1)->orderBy('sort_order', 'ASC')->get()->getResultArray(),
+            'zones'            => $db->tableExists('zones') ? $db->table('zones')->where('is_active', 1)->orderBy('name', 'ASC')->get()->getResultArray() : [],
+            'banners'          => $db->tableExists('banners') ? $db->table('banners')->where('is_active', 1)->orderBy('sort_order', 'ASC')->get()->getResultArray() : [],
+            'shipping_methods' => $db->tableExists('shipping_methods') ? $db->table('shipping_methods')->where('is_enabled', 1)->orderBy('sort_order', 'ASC')->get()->getResultArray() : [],
+            'vouchers'         => $db->tableExists('vouchers') ? $db->table('vouchers')->where('is_active', 1)->get()->getResultArray() : [],
+        ]);
+    }
+
+    public function products()
+    {
+        $db = Database::connect();
+        $q = trim((string)($this->request->getGet('q') ?? ''));
+        $cat = trim((string)($this->request->getGet('category') ?? ''));
+        $zoneId = (int)($this->request->getGet('zone_id') ?? 0);
+        $limit = min(50, max(1, (int)($this->request->getGet('limit') ?? 20)));
+        $offset = max(0, (int)($this->request->getGet('offset') ?? 0));
+
+        $b = $db->table('products p')
+            ->select('p.id, p.store_id, p.category_id, p.name, p.slug, p.price, p.weight_grams, p.stock, p.image, p.sold_count, s.name as store_name, s.city as store_city, c.name as category_name, c.slug as category_slug')
+            ->join('stores s', 's.id = p.store_id', 'inner')
+            ->join('categories c', 'c.id = p.category_id', 'left')
+            ->where('p.is_active', 1)
+            ->where('s.is_active', 1);
+
+        if ($cat !== '') {
+            $b->where('c.slug', $cat);
+        }
+        if ($zoneId > 0) {
+            $b->where('s.zone_id', $zoneId);
+        }
+        if ($q !== '') {
+            $b->groupStart()->like('p.name', $q)->orLike('p.description', $q)->orLike('s.name', $q)->groupEnd();
+        }
+
+        $rows = $b->orderBy('p.sold_count', 'DESC')->orderBy('p.id', 'DESC')->limit($limit, $offset)->get()->getResultArray();
+        return $this->response->setJSON(['ok' => true, 'data' => $rows]);
+    }
+
+    public function productDetail(string $slug)
+    {
+        $db = Database::connect();
+        $p = $db->table('products p')
+            ->select('p.*, s.name as store_name, s.city as store_city, s.address as store_address, s.latitude as store_lat, s.longitude as store_lng, c.name as category_name')
+            ->join('stores s', 's.id = p.store_id', 'left')
+            ->join('categories c', 'c.id = p.category_id', 'left')
+            ->where('p.slug', $slug)
+            ->where('p.is_active', 1)
+            ->get()
+            ->getRowArray();
+
+        if (!$p) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Produk tidak ditemukan.']);
+        }
+
+        $reviews = $db->table('product_reviews pr')
+            ->select('pr.id, pr.rating, pr.comment, pr.created_at, u.name as user_name, u.avatar_url as user_avatar')
+            ->join('users u', 'u.id = pr.user_id', 'left')
+            ->where('pr.product_id', (int)$p['id'])
+            ->orderBy('pr.id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        return $this->response->setJSON([
+            'ok'         => true,
+            'product'    => $p,
+            'reviews'    => $reviews,
+            'avg_rating' => !empty($reviews) ? round(array_sum(array_column($reviews, 'rating')) / count($reviews), 1) : 4.9,
+        ]);
+    }
+
+    public function stores()
+    {
+        $db = Database::connect();
+        $zoneId = (int)($this->request->getGet('zone_id') ?? 0);
+        $b = $db->table('stores')->select('id, name, slug, city, zone_id, address, latitude, longitude, is_verified')->where('is_active', 1);
+        if ($zoneId > 0) {
+            $b->where('zone_id', $zoneId);
+        }
+        return $this->response->setJSON(['ok' => true, 'data' => $b->orderBy('name', 'ASC')->get()->getResultArray()]);
+    }
+
+    public function checkVoucher()
+    {
+        $code = strtoupper(trim((string)($this->request->getPost('code') ?? $this->request->getGet('code') ?? '')));
+        $subtotal = max(0, (float)($this->request->getPost('subtotal') ?? $this->request->getGet('subtotal') ?? 0));
+        $storeId = (int)($this->request->getPost('store_id') ?? $this->request->getGet('store_id') ?? 0);
+        if ($code === '') {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'Masukkan kode voucher.']);
+        }
+
+        $db = Database::connect();
+        $v = $db->table('vouchers v')
+            ->select('v.*, s.name as store_name')
+            ->join('stores s', 's.id = v.store_id', 'left')
+            ->where('v.code', $code)
+            ->where('v.is_active', 1)
+            ->get()
+            ->getRowArray();
+        if (!$v) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => "Kode voucher '{$code}' tidak ditemukan."]);
+        }
+        if (!empty($v['store_id']) && $storeId > 0 && (int)$v['store_id'] !== $storeId) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'ok'      => false,
+                'message' => 'Voucher ini khusus untuk toko ' . ($v['store_name'] ?: 'tertentu') . '.',
+            ]);
+        }
+        if (!empty($v['valid_until']) && $v['valid_until'] < date('Y-m-d')) {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'Voucher sudah kedaluwarsa.']);
+        }
+        if ((int)$v['used_count'] >= (int)$v['quota']) {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'Kuota voucher sudah habis.']);
+        }
+        if ($subtotal < (float)$v['min_spend']) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'ok'      => false,
+                'message' => 'Minimal belanja Rp ' . number_format((float)$v['min_spend'], 0, ',', '.') . ' untuk memakai kode ini.',
+            ]);
+        }
+
+        $discount = $v['discount_type'] === 'percent'
+            ? ($subtotal * ((float)$v['discount_value'] / 100))
+            : (float)$v['discount_value'];
+
+        if ((float)$v['max_discount'] > 0 && $discount > (float)$v['max_discount']) {
+            $discount = (float)$v['max_discount'];
+        }
+        $discount = min($subtotal, round($discount));
+
+        return $this->response->setJSON([
+            'ok'       => true,
+            'code'     => $v['code'],
+            'title'    => $v['title'],
+            'discount' => $discount,
+            'message'  => "Voucher {$v['code']} berhasil dipakai! Hemat Rp " . number_format($discount, 0, ',', '.'),
+        ]);
+    }
+
+    public function shippingRates()
+    {
+        $payload = $this->request->getJSON(true) ?: $this->request->getPost();
+        $rates = (new ShippingManager())->getAllRates([
+            'pickup_lat'   => (float)($payload['pickup_lat'] ?? -3.4324),
+            'pickup_lng'   => (float)($payload['pickup_lng'] ?? 119.3414),
+            'pickup_city'  => (string)($payload['pickup_city'] ?? 'Polewali Mandar'),
+            'dropoff_lat'  => (float)($payload['dropoff_lat'] ?? -3.4250),
+            'dropoff_lng'  => (float)($payload['dropoff_lng'] ?? 119.3450),
+            'dropoff_city' => (string)($payload['dropoff_city'] ?? 'Polewali Mandar'),
+            'weight_grams' => max(100, (int)($payload['weight_grams'] ?? 500)),
+        ]);
+        return $this->response->setJSON(['ok' => true, 'data' => $rates]);
+    }
+
+    public function trackOrder(string $invoiceNo)
+    {
+        $db = Database::connect();
+        $o = $db->table('orders o')
+            ->select('o.invoice_no, o.order_status, o.payment_status, o.courier_name, o.subtotal, o.shipping_fee, o.discount_amount, o.total_amount, o.created_at, s.name as store_name, sh.tracking_code, sh.status as ship_status, sh.driver_name, sh.driver_plate')
+            ->join('stores s', 's.id = o.store_id', 'left')
+            ->join('shipments sh', 'sh.order_id = o.id', 'left')
+            ->where('o.invoice_no', $invoiceNo)
+            ->get()
+            ->getRowArray();
+
+        if (!$o) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Pesanan tidak ditemukan.']);
+        }
+        return $this->response->setJSON(['ok' => true, 'data' => $o]);
+    }
+}

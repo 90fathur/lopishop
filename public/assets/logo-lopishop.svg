@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="LopiShop Logo">
+  <rect x="0" y="0" width="64" height="64" rx="16" fill="#D9480F"/>
+  <!-- Stylized Mandar Lopi/Sandeq Sail forming a modern shopping emblem -->
+  <path d="M31 12 L49 41 L31 38 Z" fill="#FFFFFF"/>
+  <path d="M27 19 L27 38 L15 39.5 Z" fill="#FED7AA"/>
+  <!-- Sleek Hull / Shopping Bag Base -->
+  <path d="M12 43 C20 49.5, 44 49.5, 52 43 L48.5 50.5 C40 55, 24 55, 15.5 50.5 Z" fill="#18181B"/>
+  <!-- Subtle Wake Accent -->
+  <rect x="20" y="53" width="24" height="2.4" rx="1.2" fill="#FDBA74" opacity="0.9"/>
+</svg>
