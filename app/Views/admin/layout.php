@@ -502,6 +502,9 @@
             <?php endif; ?>
 
             <div class="adm-nav-sec">Akses Cepat</div>
+            <a href="<?= base_url('admin/profile') ?>" class="<?= str_starts_with($cur, 'admin/profile') ? 'active' : '' ?>">
+                <i class="fa-solid fa-user-shield"></i> Profil &amp; Password
+            </a>
             <a href="<?= base_url('/') ?>" target="_blank">
                 <i class="fa-solid fa-arrow-up-right-from-square"></i> Lihat Toko
             </a>

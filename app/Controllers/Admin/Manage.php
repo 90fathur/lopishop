@@ -370,6 +370,29 @@ class Manage extends BaseController
         }
         unset($pr);
 
+        $varMap = [];
+        if ($db->tableExists('product_variants') && !empty($products)) {
+            $pIds = array_map('intval', array_column($products, 'id'));
+            $vRows = $db->table('product_variants')
+                ->whereIn('product_id', $pIds)
+                ->where('is_active', 1)
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+            foreach ($vRows as $vr) {
+                $varMap[(int)$vr['product_id']][] = [
+                    'id'           => (int)$vr['id'],
+                    'variant_name' => (string)$vr['variant_name'],
+                    'price'        => (float)$vr['price'],
+                    'stock'        => (int)$vr['stock'],
+                ];
+            }
+        }
+        foreach ($products as &$pr) {
+            $pr['variants'] = $varMap[(int)$pr['id']] ?? [];
+        }
+        unset($pr);
+
         return view('admin/products', [
             'title'       => 'Kelola Produk | LopiShop',
             'pageHeading' => $isSeller ? 'Produk Toko Saya' : 'Manajemen Produk',
@@ -518,6 +541,56 @@ class Manage extends BaseController
         $db->table('product_images')->where('product_id', $pid)->update(['is_primary' => 0]);
         $db->table('product_images')->where('id', $imageId)->update(['is_primary' => 1]);
         $db->table('products')->where('id', $pid)->update(['image' => $img['image_url']]);
+        return $this->response->setJSON(['ok' => true]);
+    }
+
+    public function saveVariant(int $productId)
+    {
+        if ($r = $this->guard()) return $r;
+        $db = Database::connect();
+        $p = $db->table('products')->where('id', $productId)->get()->getRowArray();
+        if (!$p) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Produk tidak ditemukan.']);
+        }
+        if ($this->isSeller() && !in_array((int)$p['store_id'], $this->sellerStoreIds(), true)) {
+            return $this->response->setStatusCode(403)->setJSON(['ok' => false, 'message' => 'Tidak punya akses.']);
+        }
+        $vName = trim((string)$this->request->getPost('variant_name'));
+        if ($vName === '') {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'Nama varian wajib diisi.']);
+        }
+        $db->table('product_variants')->insert([
+            'product_id'   => $productId,
+            'variant_name' => mb_substr($vName, 0, 100),
+            'price'        => max(0, (float)$this->request->getPost('price')),
+            'stock'        => max(0, (int)$this->request->getPost('stock')),
+            'is_active'    => 1,
+            'created_at'   => date('Y-m-d H:i:s'),
+        ]);
+        return $this->response->setJSON([
+            'ok'      => true,
+            'variant' => [
+                'id'           => (int)$db->insertID(),
+                'variant_name' => $vName,
+                'price'        => max(0, (float)$this->request->getPost('price')),
+                'stock'        => max(0, (int)$this->request->getPost('stock')),
+            ],
+        ]);
+    }
+
+    public function deleteVariant(int $variantId)
+    {
+        if ($r = $this->guard()) return $r;
+        $db = Database::connect();
+        $vr = $db->table('product_variants')->where('id', $variantId)->get()->getRowArray();
+        if (!$vr) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false]);
+        }
+        $p = $db->table('products')->where('id', (int)$vr['product_id'])->get()->getRowArray();
+        if ($p && $this->isSeller() && !in_array((int)$p['store_id'], $this->sellerStoreIds(), true)) {
+            return $this->response->setStatusCode(403)->setJSON(['ok' => false]);
+        }
+        $db->table('product_variants')->where('id', $variantId)->delete();
         return $this->response->setJSON(['ok' => true]);
     }
 

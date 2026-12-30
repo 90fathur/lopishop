@@ -98,10 +98,21 @@ class Marketplace extends BaseController
             $images = [['id' => 0, 'image_url' => (string)$p['image'], 'is_primary' => 1, 'sort_order' => 0]];
         }
 
+        $variants = [];
+        if ($db->tableExists('product_variants')) {
+            $variants = $db->table('product_variants')
+                ->where('product_id', (int)$p['id'])
+                ->where('is_active', 1)
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+        }
+
         return $this->response->setJSON([
             'ok'         => true,
             'product'    => $p,
             'images'     => $images,
+            'variants'   => $variants,
             'reviews'    => $reviews,
             'avg_rating' => !empty($reviews) ? round(array_sum(array_column($reviews, 'rating')) / count($reviews), 1) : 4.9,
         ]);

@@ -20,6 +20,7 @@ $routes->get('syarat-ketentuan', 'Legal::terms');
 $routes->get('toko/(:segment)', 'StorePage::show/$1');
 $routes->get('pesanan-saya', 'BuyerOrders::index');
 $routes->post('pesanan-saya/(:num)/selesai', 'BuyerOrders::complete/$1');
+$routes->post('pesanan-saya/(:num)/batal', 'BuyerOrders::cancel/$1');
 $routes->get('daftar-toko', 'SellerRegister::index');
 $routes->post('daftar-toko', 'SellerRegister::submit');
 
@@ -96,6 +97,8 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
     $routes->post('products/(:num)/delete', 'Manage::deleteProduct/$1');
     $routes->post('products/images/(:num)/delete', 'Manage::deleteProductImage/$1');
     $routes->post('products/images/(:num)/primary', 'Manage::setPrimaryProductImage/$1');
+    $routes->post('products/(:num)/variants/save', 'Manage::saveVariant/$1');
+    $routes->post('products/variants/(:num)/delete', 'Manage::deleteVariant/$1');
 
     // Banner Promo & Voucher Diskon
     $routes->get('promos', 'Promo::index');
@@ -127,4 +130,8 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
 
     $routes->get('settings', 'Dashboard::settings');
     $routes->post('settings', 'Dashboard::saveSettings');
+    $routes->post('settings/test-wa', 'Dashboard::testCloudChat');
+    $routes->get('profile', 'Profile::index');
+    $routes->post('profile/save', 'Profile::updateProfile');
+    $routes->post('profile/password', 'Profile::updatePassword');
 });

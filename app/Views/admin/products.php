@@ -96,6 +96,7 @@
                             "description" => (string)($p["description"] ?? ""),
                             "image" => (string)($p["image"] ?? ""),
                             "gallery" => $p["gallery"] ?? [],
+                            "variants" => $p["variants"] ?? [],
                         ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'><i class="fa-solid fa-pen"></i> Edit</button>
                         <form method="post" action="<?= base_url('admin/products/' . $p['id'] . '/toggle') ?>" style="display:inline;">
                             <button type="submit" class="btn <?= !empty($p['is_active']) ? 'btn-warn' : 'btn-ok' ?>">
@@ -143,6 +144,16 @@
             <div style="margin-bottom:8px;"><label style="font-size:11px;font-weight:600;">Ganti Foto Utama (Upload)</label><input type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="inp"></div>
             <div style="margin-bottom:8px;"><label style="font-size:11px;font-weight:600;">Tambah Foto Galeri (Bisa Pilih Banyak Sekaligus)</label><input type="file" name="gallery_files[]" accept=".jpg,.jpeg,.png,.webp" multiple class="inp"></div>
             <div id="edGalleryWrap" style="margin-bottom:8px;"></div>
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:10px;">
+                <div style="font-size:11px;font-weight:700;margin-bottom:5px;">Varian Produk (Ukuran / Warna / Rasa)</div>
+                <div id="edVarList" style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;"></div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    <input type="text" id="newVarName" placeholder="Contoh: Merah XL" class="inp" style="flex:1;min-width:110px;padding:4px 7px;font-size:11px;">
+                    <input type="number" id="newVarPrice" placeholder="Harga" class="inp" style="width:90px;padding:4px 7px;font-size:11px;">
+                    <input type="number" id="newVarStock" placeholder="Stok" class="inp" style="width:65px;padding:4px 7px;font-size:11px;">
+                    <button type="button" class="btn btn-primary" onclick="addProductVariant()" style="padding:4px 8px;font-size:10.5px;">+ Varian</button>
+                </div>
+            </div>
             <div style="margin-bottom:12px;"><label style="font-size:11px;font-weight:600;">Atau URL Foto Utama</label><input type="text" name="image" id="edImage" class="inp"></div>
             <div style="display:flex;justify-content:flex-end;gap:8px;">
                 <button type="button" class="btn" onclick="closeEditModal()">Batal</button>
@@ -163,8 +174,38 @@ function openEditModal(p) {
     document.getElementById('edCat').value = p.category_id;
     document.getElementById('edDesc').value = p.description;
     document.getElementById('edImage').value = p.image;
+    window.edProductId = p.id;
     renderEditGallery(p.gallery || []);
+    renderEditVariants(p.variants || []);
     document.getElementById('editModal').style.display = 'flex';
+}
+function renderEditVariants(list) {
+    const box = document.getElementById('edVarList');
+    if (!list.length) { box.innerHTML = '<div style="font-size:10.5px;color:#64748b;">Belum ada varian.</div>'; return; }
+    box.innerHTML = list.map(v =>
+        '<div id="pvar-' + v.id + '" style="display:flex;justify-content:space-between;align-items:center;font-size:11px;background:#fff;border:1px solid #e5e7eb;border-radius:6px;padding:4px 7px;">'
+        + '<span><strong>' + v.variant_name + '</strong> • Rp ' + Math.round(v.price).toLocaleString('id-ID') + ' • Stok ' + v.stock + '</span>'
+        + '<button type="button" onclick="deleteProductVariant(' + v.id + ')" style="border:none;background:#fee2e2;color:#991b1b;border-radius:4px;padding:2px 6px;cursor:pointer;font-size:10px;">Hapus</button>'
+        + '</div>'
+    ).join('');
+}
+async function addProductVariant() {
+    const name = document.getElementById('newVarName').value.trim();
+    const price = document.getElementById('newVarPrice').value || document.getElementById('edPrice').value;
+    const stock = document.getElementById('newVarStock').value || 10;
+    if (!name || !window.edProductId) return;
+    const fd = new FormData();
+    fd.append('variant_name', name);
+    fd.append('price', price);
+    fd.append('stock', stock);
+    const res = await fetch('<?= base_url('admin/products') ?>/' + window.edProductId + '/variants/save', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.ok) { location.reload(); } else { alert(data.message || 'Gagal menambah varian'); }
+}
+async function deleteProductVariant(id) {
+    const res = await fetch('<?= base_url('admin/products/variants') ?>/' + id + '/delete', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) { const el = document.getElementById('pvar-' + id); if (el) el.remove(); }
 }
 function renderEditGallery(list) {
     const wrap = document.getElementById('edGalleryWrap');

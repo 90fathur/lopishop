@@ -117,6 +117,16 @@ class Dashboard extends BaseController
             'updated_at'   => date('Y-m-d H:i:s'),
         ]);
 
+        // WA notif to buyer
+        try {
+            if (!empty($order['recipient_phone'])) {
+                (new \App\Libraries\CloudChatService())->sendText(
+                    (string)$order['recipient_phone'],
+                    "🚚 *LopiShop — Kurir Maijek Dipanggil!*\nPesanan *{$order['invoice_no']}* sedang dicarikan driver Maijek.\nResi: *" . ($d['tracking_code'] ?? '-') . "*\nLacak: " . base_url('track/' . $order['invoice_no'])
+                );
+            }
+        } catch (\Throwable $e) {}
+
         return redirect()->to('/admin')->with('success', 'Kurir Maijek dipanggil! Resi: ' . ($d['tracking_code'] ?? '-'));
     }
 
@@ -138,6 +148,17 @@ class Dashboard extends BaseController
             'order_status' => 'shipped',
             'updated_at'   => date('Y-m-d H:i:s'),
         ]);
+
+        // WA notif to buyer with tracking code
+        try {
+            $ord = $db->table('orders')->where('id', $orderId)->get()->getRowArray();
+            if ($ord && !empty($ord['recipient_phone'])) {
+                (new \App\Libraries\CloudChatService())->sendText(
+                    (string)$ord['recipient_phone'],
+                    "📦 *LopiShop — Pesanan Dikirim!*\nInvoice: *{$ord['invoice_no']}*\nKurir: *{$ord['courier_name']}*\nNo. Resi: *{$resi}*\nLacak: " . base_url('track/' . $ord['invoice_no'])
+                );
+            }
+        } catch (\Throwable $e) {}
 
         return redirect()->to('/admin')->with('success', "Resi {$resi} berhasil disimpan.");
     }
@@ -164,7 +185,7 @@ class Dashboard extends BaseController
     {
         if ($r = $this->guard()) return $r;
         $db = Database::connect();
-        $keys = ['site_name', 'site_tagline', 'maijek_api_url', 'maijek_api_key', 'maijek_webhook_secret', 'google_client_id', 'google_client_secret', 'notivgo_enabled', 'notivgo_api_key', 'notivgo_qris_id'];
+        $keys = ['site_name', 'site_tagline', 'maijek_api_url', 'maijek_api_key', 'maijek_webhook_secret', 'google_client_id', 'google_client_secret', 'notivgo_enabled', 'notivgo_api_key', 'notivgo_qris_id', 'cloudchat_enabled', 'cloudchat_api_key', 'admin_wa_phone'];
         foreach ($keys as $key) {
             $val = trim((string)($this->request->getPost($key) ?? ''));
             $exists = $db->table('settings')->where('setting_key', $key)->get()->getRowArray();
@@ -182,5 +203,20 @@ class Dashboard extends BaseController
             }
         }
         return redirect()->to('/admin/settings')->with('success', 'Pengaturan LopiShop & Integrasi Maijek berhasil disimpan.');
+    }
+
+    public function testCloudChat()
+    {
+        if ($r = $this->guard()) return $r;
+        $phone = trim((string)$this->request->getPost('test_phone'));
+        if ($phone === '') {
+            return redirect()->to('/admin/settings')->with('error', 'Isi nomor WhatsApp tujuan untuk tes.');
+        }
+        $res = (new \App\Libraries\CloudChatService())->sendText(
+            $phone,
+            "✅ *Tes Notifikasi CloudChat LopiShop*\nKoneksi WhatsApp otomatis berhasil terhubung dari " . base_url('/'),
+            true
+        );
+        return redirect()->to('/admin/settings')->with($res['ok'] ? 'success' : 'error', $res['message']);
     }
 }

@@ -77,6 +77,13 @@
                         <button type="button" class="btn-outline" style="padding:7px 12px;font-size:0.78rem;" onclick="openLopiChat(<?= (int)$o['store_id'] ?>, 0)">
                             <i class="fa-regular fa-comment-dots"></i> Chat Toko
                         </button>
+                        <?php if ($st === 'pending'): ?>
+                            <form method="post" action="<?= base_url('pesanan-saya/' . $o['id'] . '/batal') ?>" style="display:inline;" onsubmit="return confirm('Batalkan pesanan ini? Stok produk akan dikembalikan.')">
+                                <button type="submit" class="btn-outline" style="padding:7px 12px;font-size:0.78rem;border-color:#fca5a5;color:#dc2626;">
+                                    <i class="fa-solid fa-ban"></i> Batalkan
+                                </button>
+                            </form>
+                        <?php endif; ?>
                         <?php if (in_array($st, ['shipped', 'processing', 'searching_driver'], true)): ?>
                             <form method="post" action="<?= base_url('pesanan-saya/' . $o['id'] . '/selesai') ?>" style="display:inline;" onsubmit="return confirm('Konfirmasi bahwa pesanan sudah diterima dengan baik?')">
                                 <button type="submit" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;">

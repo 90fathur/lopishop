@@ -60,11 +60,22 @@ class Shop extends BaseController
             $gallery = [['image_url' => (string)$product['image'], 'is_primary' => 1]];
         }
 
+        $variants = [];
+        if ($db->tableExists('product_variants')) {
+            $variants = $db->table('product_variants')
+                ->where('product_id', (int)$product['id'])
+                ->where('is_active', 1)
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+        }
+
         $ogPrice = 'Rp ' . number_format((float)$product['final_price'], 0, ',', '.');
         return view('shop/product', [
             'title'      => $product['name'] . ' | LopiShop',
             'product'    => $product,
             'gallery'    => $gallery,
+            'variants'   => $variants,
             'cartCount'  => array_sum(array_column($cart, 'qty')),
             'inWishlist' => $inWishlist,
             'reviews'    => $reviews,
@@ -124,27 +135,53 @@ class Shop extends BaseController
         }
 
         \App\Libraries\PriceHelper::applyPromo($p);
+        $variantId = (int)($this->request->getPost('variant_id') ?? 0);
+        $variantName = null;
+        $itemPrice = (float)$p['final_price'];
+        $displayName = (string)$p['name'];
+
+        if ($variantId > 0 && $db->tableExists('product_variants')) {
+            $vr = $db->table('product_variants')
+                ->where('id', $variantId)
+                ->where('product_id', $productId)
+                ->where('is_active', 1)
+                ->get()
+                ->getRowArray();
+            if ($vr) {
+                $variantName = (string)$vr['variant_name'];
+                $itemPrice = (float)$vr['price'];
+                $displayName = $p['name'] . ' (' . $variantName . ')';
+            } else {
+                $variantId = 0;
+            }
+        }
+
         $cart = session()->get('lopi_cart') ?? [];
         if (isset($cart[$productId])) {
             $cart[$productId]['qty'] += $qty;
-            $cart[$productId]['price'] = (float)$p['final_price'];
+            $cart[$productId]['price'] = $itemPrice;
+            $cart[$productId]['variant_id'] = $variantId ?: null;
+            $cart[$productId]['variant_name'] = $variantName;
+            $cart[$productId]['name'] = $displayName;
         } else {
             $cart[$productId] = [
                 'product_id'   => (int)$p['id'],
+                'variant_id'   => $variantId ?: null,
+                'variant_name' => $variantName,
                 'store_id'     => (int)$p['store_id'],
                 'store_name'   => (string)($p['store_name'] ?? 'Toko'),
                 'store_city'   => (string)($p['store_city'] ?? 'Polewali Mandar'),
                 'store_lat'    => (float)($p['store_lat'] ?? -3.4324),
                 'store_lng'    => (float)($p['store_lng'] ?? 119.3414),
-                'name'         => (string)$p['name'],
+                'name'         => $displayName,
                 'slug'         => (string)$p['slug'],
-                'price'        => (float)$p['final_price'],
+                'price'        => $itemPrice,
                 'weight_grams' => (int)($p['weight_grams'] ?? 500),
                 'qty'          => $qty,
             ];
         }
         session()->set('lopi_cart', $cart);
-        return redirect()->to('/checkout')->with('success', "'{$p['name']}' ditambahkan ke keranjang.");
+        return redirect()->to('/checkout')->with('success', "'{$displayName}' ditambahkan ke keranjang.");
     }
 
     public function removeCart(int $productId)
@@ -300,12 +337,20 @@ class Shop extends BaseController
             $db->table('order_items')->insert([
                 'order_id'     => $orderId,
                 'product_id'   => (int)$it['product_id'],
+                'variant_id'   => !empty($it['variant_id']) ? (int)$it['variant_id'] : null,
                 'product_name' => (string)$it['name'],
+                'variant_name' => $it['variant_name'] ?? null,
                 'price'        => (float)$it['price'],
                 'qty'          => (int)$it['qty'],
                 'weight_grams' => (int)$it['weight_grams'],
                 'subtotal'     => ((float)$it['price']) * ((int)$it['qty']),
             ]);
+            if (!empty($it['variant_id']) && $db->tableExists('product_variants')) {
+                $db->table('product_variants')
+                    ->where('id', (int)$it['variant_id'])
+                    ->set('stock', 'GREATEST(0, stock - ' . (int)$it['qty'] . ')', false)
+                    ->update();
+            }
         }
 
         $db->table('shipments')->insert([
@@ -320,6 +365,20 @@ class Shop extends BaseController
         $db->transComplete();
 
         session()->remove('lopi_cart');
+
+        // Send WA notifications via CloudChat (non-blocking)
+        try {
+            $cc = new \App\Libraries\CloudChatService();
+            $storeRow = $db->table('stores')->where('id', $storeId)->get()->getRowArray();
+            $totFmt = 'Rp ' . number_format((float)$total, 0, ',', '.');
+            if ($storeRow && !empty($storeRow['phone'])) {
+                $cc->sendText((string)$storeRow['phone'], "🛒 *Pesanan Baru LopiShop!*\nInvoice: *{$invoice}*\nPembeli: {$recipientName} ({$recipientPhone})\nTotal: *{$totFmt}* ({$paymentMethod})\nKurir: {$courierName}\nCek di: " . base_url('admin/orders'));
+            }
+            if ($recipientPhone !== '') {
+                $cc->sendText($recipientPhone, "✅ *Terima kasih belanja di LopiShop!*\nInvoice: *{$invoice}*\nTotal: *{$totFmt}*\nKurir: {$courierName}\nLacak: " . base_url('track/' . $invoice));
+            }
+        } catch (\Throwable $e) {}
+
         if ($paymentMethod === 'qris_notivgo') {
             return redirect()->to('/bayar/' . $invoice)->with('success', "Pesanan {$invoice} dibuat! Silakan scan QRIS untuk menyelesaikan pembayaran.");
         }

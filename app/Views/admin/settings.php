@@ -76,7 +76,35 @@
             <input type="text" name="notivgo_api_key" value="<?= esc($settings['notivgo_api_key'] ?? '') ?>" placeholder="Tempel API Key dari portal.notivgo.com" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-family:monospace;font-size:0.82rem;">
         </div>
 
+        <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;">
+        <h2 style="margin:0 0 6px;font-size:1.05rem;"><i class="fa-brands fa-whatsapp" style="color:#16a34a;"></i> Notifikasi WhatsApp Otomatis (CloudChat)</h2>
+        <p style="margin:0 0 10px;font-size:0.8rem;color:var(--muted);">
+            Menggunakan endpoint CloudChat yang sama seperti Maijek (<code>app.cloudchat.id</code>). Mengirim notif otomatis saat pendaftaran toko baru, pesanan baru, QRIS lunas, dan resi keluar.
+        </p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:4px;">Status CloudChat</label>
+                <select name="cloudchat_enabled" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;">
+                    <option value="0" <?= ($settings['cloudchat_enabled'] ?? '0') === '0' ? 'selected' : '' ?>>Nonaktif</option>
+                    <option value="1" <?= ($settings['cloudchat_enabled'] ?? '0') === '1' ? 'selected' : '' ?>>Aktif</option>
+                </select>
+            </div>
+            <div>
+                <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:4px;">No. WA Admin Pusat (Notif Toko Baru)</label>
+                <input type="text" name="admin_wa_phone" value="<?= esc($settings['admin_wa_phone'] ?? '') ?>" placeholder="0812xxxxxxxx" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.84rem;">
+            </div>
+        </div>
+        <div style="margin-bottom:16px;">
+            <label style="display:block;font-size:0.82rem;font-weight:600;margin-bottom:4px;">CloudChat API Key (Bearer Token)</label>
+            <input type="text" name="cloudchat_api_key" value="<?= esc($settings['cloudchat_api_key'] ?? '') ?>" placeholder="Tempel API Key CloudChat" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-family:monospace;font-size:0.82rem;">
+        </div>
+
         <button type="submit" class="btn-primary">Simpan Pengaturan</button>
+    </form>
+
+    <form method="post" action="<?= base_url('admin/settings/test-wa') ?>" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input type="text" name="test_phone" value="<?= esc($settings['admin_wa_phone'] ?? '') ?>" placeholder="No. WA tujuan tes (0812...)" style="flex:1;min-width:190px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.82rem;">
+        <button type="submit" class="btn btn-ok"><i class="fa-brands fa-whatsapp"></i> Kirim Tes WA CloudChat</button>
     </form>
 </div>
 

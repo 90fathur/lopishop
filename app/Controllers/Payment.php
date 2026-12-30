@@ -100,6 +100,20 @@ class Payment extends BaseController
                 'order_status'   => $order['order_status'] === 'pending' ? 'processing' : $order['order_status'],
                 'updated_at'     => $now,
             ]);
+
+            // Notify store seller & buyer via CloudChat WA
+            try {
+                $cc = new \App\Libraries\CloudChatService();
+                $store = $db->table('stores')->where('id', (int)$order['store_id'])->get()->getRowArray();
+                $amtFmt = 'Rp ' . number_format((float)$order['total_amount'], 0, ',', '.');
+                if ($store && !empty($store['phone'])) {
+                    $cc->sendText((string)$store['phone'], "💰 *QRIS Lunas — LopiShop!*\nInvoice: *{$order['invoice_no']}*\nTotal: *{$amtFmt}*\nSegera proses & kirim pesanan dari " . base_url('admin/orders'));
+                }
+                if (!empty($order['recipient_phone'])) {
+                    $cc->sendText((string)$order['recipient_phone'], "✅ *Pembayaran LopiShop Diterima!*\nInvoice: *{$order['invoice_no']}* ({$amtFmt}) sudah LUNAS via QRIS NotivGo. Penjual akan segera memproses pesanan Anda.");
+                }
+            } catch (\Throwable $e) {}
+
             return $this->response->setJSON(['ok' => true, 'status' => 'paid', 'redirect' => base_url('track/' . $invoiceNo)]);
         }
 

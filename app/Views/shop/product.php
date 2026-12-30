@@ -57,12 +57,31 @@
                 <span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:6px;font-size:0.74rem;font-weight:800;">-<?= (int)$product['discount_percent'] ?>%</span>
                 <span style="font-size:0.95rem;color:var(--muted);text-decoration:line-through;">Rp <?= number_format((float)$product['price'], 0, ',', '.') ?></span>
             </div>
-            <div style="font-size:1.85rem;font-weight:800;color:#dc2626;margin-bottom:14px;">
+            <div id="prodPriceDisp" style="font-size:1.85rem;font-weight:800;color:#dc2626;margin-bottom:14px;">
                 Rp <?= number_format((float)$product['final_price'], 0, ',', '.') ?>
             </div>
         <?php else: ?>
-            <div style="font-size:1.8rem;font-weight:800;color:var(--teal-dark);margin-bottom:14px;">
+            <div id="prodPriceDisp" style="font-size:1.8rem;font-weight:800;color:var(--teal-dark);margin-bottom:14px;">
                 Rp <?= number_format((float)$product['price'], 0, ',', '.') ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($variants)): ?>
+            <div style="margin-bottom:14px;">
+                <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;">Pilih Varian:</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <?php foreach ($variants as $vi => $vr): ?>
+                        <button type="button"
+                                class="var-pill"
+                                onclick="pickVariant(<?= (int)$vr['id'] ?>, <?= (float)$vr['price'] ?>, <?= (int)$vr['stock'] ?>, this)"
+                                style="padding:7px 13px;border-radius:9px;border:1.5px solid <?= $vi === 0 ? '#d9480f' : '#d4d4d8' ?>;background:<?= $vi === 0 ? '#fff7ed' : '#fff' ?>;color:#18181b;font-size:0.8rem;font-weight:700;cursor:pointer;">
+                            <?= esc($vr['variant_name']) ?>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <div id="varStockNote" style="font-size:0.74rem;color:var(--muted);margin-top:5px;">
+                    Stok varian: <strong><?= (int)$variants[0]['stock'] ?></strong>
+                </div>
             </div>
         <?php endif; ?>
 
@@ -94,6 +113,7 @@
 
         <form action="<?= base_url('cart/add') ?>" method="post" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:auto;">
             <input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>">
+            <input type="hidden" id="selectedVariantId" name="variant_id" value="<?= !empty($variants) ? (int)$variants[0]['id'] : 0 ?>">
             <input type="number" name="qty" min="1" max="<?= max(1, (int)$product['stock']) ?>" value="1" style="width:78px;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:0.95rem;font-weight:800;">
             <button type="submit" class="btn-primary" style="flex:1;min-width:170px;">
                 <i class="fa-solid fa-cart-plus"></i> Tambah &amp; Checkout
@@ -154,4 +174,18 @@
         </div>
     <?php endif; ?>
 </div>
+<script>
+function pickVariant(id, price, stock, btn) {
+    document.getElementById('selectedVariantId').value = id;
+    document.getElementById('prodPriceDisp').textContent = 'Rp ' + Math.round(price).toLocaleString('id-ID');
+    const st = document.getElementById('varStockNote');
+    if (st) st.innerHTML = 'Stok varian: <strong>' + stock + '</strong>';
+    document.querySelectorAll('.var-pill').forEach(b => {
+        b.style.borderColor = '#d4d4d8';
+        b.style.background = '#fff';
+    });
+    btn.style.borderColor = '#d9480f';
+    btn.style.background = '#fff7ed';
+}
+</script>
 <?= $this->endSection() ?>

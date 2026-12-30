@@ -84,6 +84,25 @@ class SellerRegister extends BaseController
             'updated_at'      => $now,
         ]);
 
+        // Notify regional admin (and central admin fallback) via CloudChat WA
+        try {
+            $cc = new \App\Libraries\CloudChatService();
+            $msg = "🏪 *Pendaftaran Toko Baru LopiShop*\n"
+                . "Toko: *{$storeName}*\nPemilik: {$ownerName}\nWilayah: *{$zone['name']}*\nWA: {$phone}\n"
+                . "Segera review di: " . base_url('admin/stores?approval=pending');
+            $regAdmins = $db->table('users')->where('role', 'admin')->where('zone_id', $zoneId)->where('phone !=', '')->get()->getResultArray();
+            $sent = false;
+            foreach ($regAdmins as $ra) {
+                if (!empty($ra['phone'])) {
+                    $cc->sendText((string)$ra['phone'], $msg);
+                    $sent = true;
+                }
+            }
+            if (!$sent && $cc->getAdminPhone() !== '') {
+                $cc->sendText($cc->getAdminPhone(), $msg);
+            }
+        } catch (\Throwable $e) {}
+
         return redirect()->to('/daftar-toko')->with(
             'success',
             "Pendaftaran toko '{$storeName}' di wilayah {$zone['name']} berhasil dikirim! Mohon tunggu persetujuan (approval) dari Admin Wilayah {$zone['name']}."

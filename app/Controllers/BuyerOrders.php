@@ -70,4 +70,44 @@ class BuyerOrders extends BaseController
 
         return redirect()->to('/pesanan-saya')->with('success', 'Pesanan ' . $order['invoice_no'] . ' selesai diterima! Jangan lupa beri ulasan produk.');
     }
+
+    public function cancel(int $orderId)
+    {
+        $userId = (int)(session()->get('lopi_user_id') ?? 0);
+        if ($userId <= 0) {
+            return redirect()->to('/auth/login');
+        }
+
+        $db = Database::connect();
+        $order = $db->table('orders')
+            ->where('id', $orderId)
+            ->where('user_id', $userId)
+            ->get()
+            ->getRowArray();
+
+        if (!$order) {
+            return redirect()->to('/pesanan-saya')->with('error', 'Pesanan tidak ditemukan.');
+        }
+        if (($order['order_status'] ?? '') !== 'pending') {
+            return redirect()->to('/pesanan-saya')->with('error', 'Pesanan sudah diproses / dikirim sehingga tidak dapat dibatalkan.');
+        }
+
+        $db->transStart();
+        $db->table('orders')->where('id', $orderId)->update([
+            'order_status' => 'cancelled',
+            'updated_at'   => date('Y-m-d H:i:s'),
+        ]);
+        // Restore product & variant stock
+        $items = $db->table('order_items')->where('order_id', $orderId)->get()->getResultArray();
+        foreach ($items as $it) {
+            $qty = max(1, (int)$it['qty']);
+            $db->table('products')->where('id', (int)$it['product_id'])->set('stock', 'stock + ' . $qty, false)->update();
+            if (!empty($it['variant_id']) && $db->tableExists('product_variants')) {
+                $db->table('product_variants')->where('id', (int)$it['variant_id'])->set('stock', 'stock + ' . $qty, false)->update();
+            }
+        }
+        $db->transComplete();
+
+        return redirect()->to('/pesanan-saya')->with('success', 'Pesanan ' . $order['invoice_no'] . ' berhasil dibatalkan dan stok produk telah dikembalikan.');
+    }
 }
