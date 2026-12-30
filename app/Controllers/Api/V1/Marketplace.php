@@ -315,4 +315,217 @@ class Marketplace extends BaseController
             ],
         ]);
     }
+
+    public function createOrder()
+    {
+        $payload = $this->request->getJSON(true) ?: $this->request->getPost();
+        $items = $payload['items'] ?? [];
+        if (empty($items) || !is_array($items)) {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'Keranjang kosong.']);
+        }
+
+        $recipientName  = trim((string)($payload['recipient_name'] ?? ''));
+        $recipientPhone = trim((string)($payload['recipient_phone'] ?? ''));
+        $address        = trim((string)($payload['shipping_address'] ?? ''));
+        $city           = trim((string)($payload['shipping_city'] ?? 'Polewali Mandar'));
+        $lat            = (float)($payload['shipping_lat'] ?? 0);
+        $lng            = (float)($payload['shipping_lng'] ?? 0);
+        $courierCode    = trim((string)($payload['courier_code'] ?? 'maijek'));
+        $courierService = trim((string)($payload['courier_service'] ?? 'motor'));
+        $courierName    = trim((string)($payload['courier_name'] ?? 'Maijek Instan'));
+        $shippingFee    = max(0, (float)($payload['shipping_fee'] ?? 0));
+        $paymentMethod  = trim((string)($payload['payment_method'] ?? 'cod'));
+        $voucherCode    = strtoupper(trim((string)($payload['voucher_code'] ?? '')));
+        $notes          = trim((string)($payload['notes'] ?? 'Order dari Aplikasi Android LopiShop'));
+
+        if ($recipientName === '' || $recipientPhone === '' || $address === '') {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'Nama, No. HP, dan alamat wajib diisi.']);
+        }
+
+        $db = Database::connect();
+        $userId = null;
+        $authHeader = $this->request->getHeaderLine('Authorization');
+        if (preg_match('/^Bearer\s+(.+)$/i', $authHeader, $m)) {
+            $parts = explode('.', trim($m[1]));
+            if (count($parts) === 2) {
+                $secret = $this->getSetting($db, 'google_client_secret') ?: 'lopishop_fallback_secret_key';
+                $expected = rtrim(strtr(base64_encode(hash_hmac('sha256', $parts[0], $secret, true)), '+/', '-_'), '=');
+                if (hash_equals($expected, $parts[1])) {
+                    $tokData = json_decode((string)base64_decode(strtr($parts[0], '-_', '+/')), true);
+                    if (!empty($tokData['uid'])) {
+                        $userId = (int)$tokData['uid'];
+                    }
+                }
+            }
+        }
+
+        // Validate items & compute real server-side subtotal
+        $subtotal = 0.0;
+        $resolvedItems = [];
+        $storeId = 0;
+
+        foreach ($items as $it) {
+            $pid = (int)($it['product_id'] ?? 0);
+            $vid = (int)($it['variant_id'] ?? 0);
+            $qty = max(1, (int)($it['qty'] ?? 1));
+            $prod = $db->table('products')->where('id', $pid)->where('is_active', 1)->get()->getRowArray();
+            if (!$prod) {
+                continue;
+            }
+            if ($storeId === 0) {
+                $storeId = (int)$prod['store_id'];
+            }
+            \App\Libraries\PriceHelper::applyPromo($prod);
+            $price = (float)$prod['final_price'];
+            $vName = null;
+            $dispName = (string)$prod['name'];
+            if ($vid > 0 && $db->tableExists('product_variants')) {
+                $vr = $db->table('product_variants')->where('id', $vid)->where('product_id', $pid)->get()->getRowArray();
+                if ($vr) {
+                    $price = (float)$vr['price'];
+                    $vName = (string)$vr['variant_name'];
+                    $dispName = $prod['name'] . ' (' . $vName . ')';
+                } else {
+                    $vid = 0;
+                }
+            }
+            $lineSub = $price * $qty;
+            $subtotal += $lineSub;
+            $resolvedItems[] = [
+                'product_id'   => $pid,
+                'variant_id'   => $vid ?: null,
+                'product_name' => $dispName,
+                'variant_name' => $vName,
+                'price'        => $price,
+                'qty'          => $qty,
+                'weight_grams' => (int)($prod['weight_grams'] ?? 500),
+                'subtotal'     => $lineSub,
+            ];
+        }
+
+        if (empty($resolvedItems)) {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'Tidak ada produk valid di keranjang.']);
+        }
+
+        // Voucher check
+        $discountAmount = 0.0;
+        if ($voucherCode !== '' && $db->tableExists('vouchers')) {
+            $v = $db->table('vouchers')->where('code', $voucherCode)->where('is_active', 1)->get()->getRowArray();
+            if ($v && (empty($v['store_id']) || (int)$v['store_id'] === $storeId) && (empty($v['valid_until']) || $v['valid_until'] >= date('Y-m-d')) && (int)$v['used_count'] < (int)$v['quota'] && $subtotal >= (float)$v['min_spend']) {
+                $discountAmount = $v['discount_type'] === 'percent'
+                    ? ($subtotal * ((float)$v['discount_value'] / 100))
+                    : (float)$v['discount_value'];
+                if ((float)$v['max_discount'] > 0 && $discountAmount > (float)$v['max_discount']) {
+                    $discountAmount = (float)$v['max_discount'];
+                }
+                $discountAmount = min($subtotal, round($discountAmount));
+                $db->table('vouchers')->where('id', (int)$v['id'])->set('used_count', 'used_count + 1', false)->update();
+            } else {
+                $voucherCode = '';
+            }
+        }
+
+        $total = max(0, $subtotal + $shippingFee - $discountAmount);
+        $invoice = 'LPS-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $now = date('Y-m-d H:i:s');
+
+        $db->transStart();
+        $db->table('orders')->insert([
+            'invoice_no'       => $invoice,
+            'user_id'          => $userId,
+            'store_id'         => $storeId,
+            'recipient_name'   => $recipientName,
+            'recipient_phone'  => $recipientPhone,
+            'shipping_address' => $address,
+            'shipping_city'    => $city,
+            'shipping_lat'     => $lat != 0.0 ? $lat : null,
+            'shipping_lng'     => $lng != 0.0 ? $lng : null,
+            'courier_code'     => $courierCode,
+            'courier_service'  => $courierService,
+            'courier_name'     => $courierName,
+            'shipping_fee'     => $shippingFee,
+            'voucher_code'     => $voucherCode ?: null,
+            'discount_amount'  => $discountAmount,
+            'subtotal'         => $subtotal,
+            'total_amount'     => $total,
+            'payment_method'   => $paymentMethod,
+            'payment_status'   => 'unpaid',
+            'order_status'     => 'pending',
+            'notes'            => $notes,
+            'created_at'       => $now,
+            'updated_at'       => $now,
+        ]);
+        $orderId = (int)$db->insertID();
+
+        foreach ($resolvedItems as $ri) {
+            $ri['order_id'] = $orderId;
+            $db->table('order_items')->insert($ri);
+            $db->table('products')->where('id', $ri['product_id'])->set('stock', 'GREATEST(0, stock - ' . $ri['qty'] . ')', false)->update();
+            if (!empty($ri['variant_id']) && $db->tableExists('product_variants')) {
+                $db->table('product_variants')->where('id', (int)$ri['variant_id'])->set('stock', 'GREATEST(0, stock - ' . $ri['qty'] . ')', false)->update();
+            }
+        }
+
+        $db->table('shipments')->insert([
+            'order_id'        => $orderId,
+            'provider'        => $courierCode,
+            'courier_service' => $courierService,
+            'external_ref'    => $invoice,
+            'status'          => 'waiting_pickup',
+            'created_at'      => $now,
+            'updated_at'      => $now,
+        ]);
+        $db->transComplete();
+
+        // Generate NotivGo QRIS immediately if requested
+        $qrisData = null;
+        if ($paymentMethod === 'qris_notivgo') {
+            $nv = new \App\Libraries\NotivgoPayment();
+            $orderRef = $invoice . '-' . substr(bin2hex(random_bytes(2)), 0, 4);
+            $qRes = $nv->generateQris($orderRef, (int)round($total), 'LopiShop ' . $invoice, 900);
+            if (!empty($qRes['ok'])) {
+                $db->table('payment_transactions')->insert([
+                    'order_id'        => $orderId,
+                    'invoice_no'      => $invoice,
+                    'gateway'         => 'notivgo',
+                    'order_ref'       => $qRes['order_ref'],
+                    'amount'          => $total,
+                    'qris_payload'    => $qRes['qris_payload'],
+                    'qris_png_base64' => $qRes['qris_png_base64'],
+                    'status'          => 'open',
+                    'expires_at'      => $qRes['expires_at'],
+                    'created_at'      => $now,
+                    'updated_at'      => $now,
+                ]);
+                $qrisData = [
+                    'order_ref'       => $qRes['order_ref'],
+                    'qris_png_base64' => $qRes['qris_png_base64'],
+                    'expires_at'      => $qRes['expires_at'],
+                ];
+            }
+        }
+
+        // Non-blocking CloudChat WA notification
+        try {
+            $cc = new \App\Libraries\CloudChatService();
+            $storeRow = $db->table('stores')->where('id', $storeId)->get()->getRowArray();
+            $totFmt = 'Rp ' . number_format($total, 0, ',', '.');
+            if ($storeRow && !empty($storeRow['phone'])) {
+                $cc->sendText((string)$storeRow['phone'], "🛒 *Pesanan Baru (App Android)!*\nInvoice: *{$invoice}*\nPembeli: {$recipientName} ({$recipientPhone})\nTotal: *{$totFmt}* ({$paymentMethod})");
+            }
+        } catch (\Throwable $e) {}
+
+        return $this->response->setJSON([
+            'ok'             => true,
+            'invoice_no'     => $invoice,
+            'total_amount'   => $total,
+            'payment_method' => $paymentMethod,
+            'qris'           => $qrisData,
+        ]);
+    }
+
+    public function paymentStatus(string $invoiceNo)
+    {
+        return (new \App\Controllers\Payment())->status($invoiceNo);
+    }
 }

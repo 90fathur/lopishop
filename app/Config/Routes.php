@@ -57,6 +57,8 @@ $routes->group('api', static function ($routes) {
         $routes->get('stores', 'Marketplace::stores');
         $routes->post('voucher/check', 'Marketplace::checkVoucher');
         $routes->post('shipping/rates', 'Marketplace::shippingRates');
+        $routes->post('orders/create', 'Marketplace::createOrder');
+        $routes->get('orders/payment-status/(:segment)', 'Marketplace::paymentStatus/$1');
         $routes->get('orders/track/(:segment)', 'Marketplace::trackOrder/$1');
     });
 });
