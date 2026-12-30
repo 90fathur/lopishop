@@ -51,6 +51,7 @@ $routes->group('api', static function ($routes) {
     // REST API v1 (Persiapan Aplikasi Android / Flutter LopiShop)
     $routes->group('v1', ['namespace' => 'App\Controllers\Api\V1'], static function ($routes) {
         $routes->get('bootstrap', 'Marketplace::bootstrap');
+        $routes->post('auth/google', 'Marketplace::googleAuth');
         $routes->get('products', 'Marketplace::products');
         $routes->get('products/(:segment)', 'Marketplace::productDetail/$1');
         $routes->get('stores', 'Marketplace::stores');

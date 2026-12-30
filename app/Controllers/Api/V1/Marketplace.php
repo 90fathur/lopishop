@@ -17,9 +17,10 @@ class Marketplace extends BaseController
         return $this->response->setJSON([
             'ok' => true,
             'app' => [
-                'name'    => 'LopiShop',
-                'tagline' => 'Belanja Lokal, Kirim ke Mana Saja',
-                'version' => '1.0.0',
+                'name'             => 'LopiShop',
+                'tagline'          => 'Belanja Lokal, Kirim ke Mana Saja',
+                'version'          => '1.0.0',
+                'google_client_id' => $this->getSetting($db, 'google_client_id') ?: (string)(env('GOOGLE_CLIENT_ID') ?? ''),
             ],
             'categories'       => $db->table('categories')->where('is_active', 1)->orderBy('sort_order', 'ASC')->get()->getResultArray(),
             'zones'            => $db->tableExists('zones') ? $db->table('zones')->where('is_active', 1)->orderBy('name', 'ASC')->get()->getResultArray() : [],
@@ -216,5 +217,102 @@ class Marketplace extends BaseController
             return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Pesanan tidak ditemukan.']);
         }
         return $this->response->setJSON(['ok' => true, 'data' => $o]);
+    }
+
+    private function getSetting($db, string $key): string
+    {
+        if (!$db->tableExists('settings')) {
+            return '';
+        }
+        $row = $db->table('settings')->where('setting_key', $key)->get()->getRowArray();
+        return trim((string)($row['setting_value'] ?? ''));
+    }
+
+    public function googleAuth()
+    {
+        $payload = $this->request->getJSON(true) ?: $this->request->getPost();
+        $idToken = trim((string)($payload['id_token'] ?? ''));
+        if ($idToken === '') {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'id_token wajib dikirim.']);
+        }
+
+        $db = Database::connect();
+        $clientId = $this->getSetting($db, 'google_client_id') ?: trim((string)(env('GOOGLE_CLIENT_ID') ?? ''));
+        if ($clientId === '') {
+            return $this->response->setStatusCode(500)->setJSON(['ok' => false, 'message' => 'Google Client ID belum dikonfigurasi di server.']);
+        }
+
+        $ch = curl_init('https://oauth2.googleapis.com/tokeninfo?id_token=' . urlencode($idToken));
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 12,
+            CURLOPT_SSL_VERIFYPEER => !(defined('ENVIRONMENT') && ENVIRONMENT === 'development'),
+        ]);
+        $raw = curl_exec($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        $info = json_decode((string)$raw, true);
+        if ($httpCode !== 200 || !is_array($info) || ($info['aud'] ?? '') !== $clientId || empty($info['sub']) || empty($info['email'])) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'message' => 'Verifikasi akun Google gagal.']);
+        }
+
+        $googleId = (string)$info['sub'];
+        $email    = strtolower(trim((string)$info['email']));
+        $name     = trim((string)($info['name'] ?? explode('@', $email)[0]));
+        $avatar   = trim((string)($info['picture'] ?? ''));
+        $now      = date('Y-m-d H:i:s');
+
+        $user = $db->table('users')
+            ->groupStart()
+                ->where('google_id', $googleId)
+                ->orWhere('email', $email)
+            ->groupEnd()
+            ->get()
+            ->getRowArray();
+
+        if ($user) {
+            $userId = (int)$user['id'];
+            $db->table('users')->where('id', $userId)->update([
+                'google_id'     => $googleId,
+                'name'          => $name ?: $user['name'],
+                'avatar_url'    => $avatar ?: ($user['avatar_url'] ?? null),
+                'auth_provider' => 'google',
+                'updated_at'    => $now,
+            ]);
+            $phone = (string)($user['phone'] ?? '');
+        } else {
+            $db->table('users')->insert([
+                'name'          => $name,
+                'email'         => $email,
+                'google_id'     => $googleId,
+                'avatar_url'    => $avatar ?: null,
+                'password'      => password_hash(bin2hex(random_bytes(20)), PASSWORD_DEFAULT),
+                'role'          => 'customer',
+                'auth_provider' => 'google',
+                'status'        => 'active',
+                'created_at'    => $now,
+                'updated_at'    => $now,
+            ]);
+            $userId = (int)$db->insertID();
+            $phone = '';
+        }
+
+        $secret = $this->getSetting($db, 'google_client_secret') ?: 'lopishop_fallback_secret_key';
+        $dataB64 = rtrim(strtr(base64_encode(json_encode(['uid' => $userId, 'email' => $email, 'iat' => time()])), '+/', '-_'), '=');
+        $sig = rtrim(strtr(base64_encode(hash_hmac('sha256', $dataB64, $secret, true)), '+/', '-_'), '=');
+        $token = $dataB64 . '.' . $sig;
+
+        return $this->response->setJSON([
+            'ok'    => true,
+            'token' => $token,
+            'user'  => [
+                'id'         => $userId,
+                'name'       => $name,
+                'email'      => $email,
+                'avatar_url' => $avatar,
+                'phone'      => $phone,
+            ],
+        ]);
     }
 }
