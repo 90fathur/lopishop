@@ -188,12 +188,50 @@ class LopiShopDemoSeeder extends Seeder
 
         // Also assign nice SVG images to earlier seeded products if they had empty image
         $noImg = $db->table('products')->groupStart()->where('image', null)->orWhere('image', '')->groupEnd()->get()->getResultArray();
-        $palette = [['#0f172a', '#0d9488'], ['#0f766e', '#14b8a6'], ['#1e293b', '#475569'], ['#7c2d12', '#d97706']];
+        $palette = [['#18181b', '#d9480f'], ['#9a3412', '#f59e0b'], ['#27272a', '#52525b'], ['#7c2d12', '#b45309']];
         foreach ($noImg as $idx => $row) {
             $c = $palette[$idx % count($palette)];
             $short = mb_strimwidth((string)$row['name'], 0, 22, '…');
             $url = $makeImg('prod_seed_' . $row['id'] . '.svg', $short, $c[0], $c[1]);
             $db->table('products')->where('id', (int)$row['id'])->update(['image' => $url]);
+        }
+
+        // 3b. Ensure multi-photo gallery (3 sample photos per product) for demo showcase
+        if ($db->tableExists('product_images')) {
+            $allProds = $db->table('products')->get()->getResultArray();
+            $variantPalettes = [
+                ['label' => 'Detail Tekstur', 'c1' => '#18181b', 'c2' => '#3f3f46'],
+                ['label' => 'Kemasan Resmi',  'c1' => '#9a3412', 'c2' => '#ea580c'],
+            ];
+            foreach ($allProds as $pr) {
+                $pid = (int)$pr['id'];
+                $mainImg = (string)($pr['image'] ?? '');
+                if ($mainImg !== '') {
+                    $hasMain = $db->table('product_images')->where('product_id', $pid)->where('is_primary', 1)->countAllResults();
+                    if ($hasMain === 0) {
+                        $db->table('product_images')->insert([
+                            'product_id' => $pid, 'image_url' => $mainImg,
+                            'sort_order' => 0, 'is_primary' => 1, 'created_at' => $now,
+                        ]);
+                    }
+                }
+                $cnt = (int)$db->table('product_images')->where('product_id', $pid)->countAllResults();
+                if ($cnt < 3) {
+                    $shortTitle = mb_strimwidth((string)$pr['name'], 0, 20, '…');
+                    foreach ($variantPalettes as $vi => $vp) {
+                        if ($cnt >= 3) break;
+                        $vUrl = $makeImg('gal_' . $pid . '_' . ($vi + 2) . '.svg', $shortTitle . ' • ' . $vp['label'], $vp['c1'], $vp['c2']);
+                        $existsUrl = $db->table('product_images')->where('product_id', $pid)->where('image_url', $vUrl)->countAllResults();
+                        if ($existsUrl === 0) {
+                            $db->table('product_images')->insert([
+                                'product_id' => $pid, 'image_url' => $vUrl,
+                                'sort_order' => $vi + 1, 'is_primary' => 0, 'created_at' => $now,
+                            ]);
+                            $cnt++;
+                        }
+                    }
+                }
+            }
         }
 
         // 4. Sample Orders
