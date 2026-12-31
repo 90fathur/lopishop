@@ -801,6 +801,29 @@ class Manage extends BaseController
         if ($status === 'completed') {
             \App\Libraries\WalletService::creditOrderToSeller($id);
         }
+
+        // Push Notification FCM bersuara ke HP pembeli
+        try {
+            $ord = $db->table('orders')->select('user_id, invoice_no')->where('id', $id)->get()->getRowArray();
+            if ($ord && !empty($ord['user_id'])) {
+                $labelMap = [
+                    'paid'             => 'Pembayaran Dikonfirmasi',
+                    'processing'       => 'Pesanan Sedang Diproses',
+                    'searching_driver' => 'Mencari Kurir Maijek',
+                    'shipped'          => 'Pesanan Sedang Dikirim 🚚',
+                    'completed'        => 'Pesanan Selesai! Beri Ulasan ⭐',
+                    'cancelled'        => 'Pesanan Dibatalkan',
+                ];
+                $notifTitle = $labelMap[$status] ?? 'Update Status Pesanan';
+                (new \App\Libraries\FcmService())->sendToUser(
+                    (int)$ord['user_id'],
+                    $notifTitle,
+                    "Status invoice {$ord['invoice_no']} sekarang: " . strtoupper($status),
+                    ['type' => 'order_status', 'invoice_no' => (string)$ord['invoice_no'], 'status' => $status]
+                );
+            }
+        } catch (\Throwable $e) {}
+
         return redirect()->back()->with('success', "Status pesanan diubah menjadi '{$status}'.");
     }
 

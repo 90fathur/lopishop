@@ -95,6 +95,27 @@ class FcmService
         ], $title, $body, $data);
     }
 
+    public function sendToUser(int $userId, string $title, string $body, array $data = []): array
+    {
+        if ($userId <= 0 || !$this->isConfigured()) {
+            return ['ok' => false, 'message' => 'Skip FCM user.'];
+        }
+        try {
+            $db = \Config\Database::connect();
+            if (!$db->fieldExists('fcm_token', 'users')) {
+                return ['ok' => false, 'message' => 'Kolom fcm_token belum ada.'];
+            }
+            $u = $db->table('users')->select('fcm_token')->where('id', $userId)->get()->getRowArray();
+            $tok = trim((string)($u['fcm_token'] ?? ''));
+            if ($tok === '') {
+                return ['ok' => false, 'message' => 'User belum punya FCM token.'];
+            }
+            return $this->sendToToken($tok, $title, $body, $data);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+    }
+
     private function sendMessage(array $target, string $title, string $body, array $data = []): array
     {
         if (!$this->isConfigured()) {

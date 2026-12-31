@@ -324,7 +324,7 @@ class Marketplace extends BaseController
     {
         $db = Database::connect();
         $o = $db->table('orders o')
-            ->select('o.invoice_no, o.order_status, o.payment_status, o.courier_name, o.subtotal, o.shipping_fee, o.discount_amount, o.total_amount, o.created_at, s.name as store_name, sh.tracking_code, sh.status as ship_status, sh.driver_name, sh.driver_plate')
+            ->select('o.invoice_no, o.order_status, o.payment_status, o.courier_code, o.courier_name, o.shipping_lat, o.shipping_lng, o.subtotal, o.shipping_fee, o.discount_amount, o.total_amount, o.created_at, s.name as store_name, s.latitude as store_lat, s.longitude as store_lng, sh.provider, sh.tracking_code, sh.status as ship_status, sh.driver_name, sh.driver_plate, sh.driver_phone')
             ->join('stores s', 's.id = o.store_id', 'left')
             ->join('shipments sh', 'sh.order_id = o.id', 'left')
             ->where('o.invoice_no', $invoiceNo)
@@ -334,6 +334,37 @@ class Marketplace extends BaseController
         if (!$o) {
             return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Pesanan tidak ditemukan.']);
         }
+
+        // Live GPS position polling from Maijek Courier API
+        $o['driver_lat'] = null;
+        $o['driver_lng'] = null;
+        $isMaijek = strtolower((string)($o['provider'] ?? $o['courier_code'] ?? '')) === 'maijek';
+        $trackCode = trim((string)($o['tracking_code'] ?? ''));
+        if ($isMaijek && $trackCode !== '') {
+            try {
+                $mjx = (new \App\Libraries\Shipping\MaijekCourierProvider())->trackShipment($trackCode);
+                if (!empty($mjx['ok']) && !empty($mjx['data'])) {
+                    $d = $mjx['data'];
+                    if (!empty($d['status'])) {
+                        $o['ship_status'] = (string)$d['status'];
+                    }
+                    if (!empty($d['driver']) && is_array($d['driver'])) {
+                        $drv = $d['driver'];
+                        $o['driver_name'] = (string)($drv['name'] ?? $o['driver_name'] ?? '');
+                        $o['driver_plate'] = (string)($drv['vehicle_plate'] ?? $o['driver_plate'] ?? '');
+                        $o['driver_phone'] = (string)($drv['phone'] ?? $o['driver_phone'] ?? '');
+                        $dLat = (float)($drv['latitude'] ?? 0);
+                        $dLng = (float)($drv['longitude'] ?? 0);
+                        if ($dLat != 0.0 && $dLng != 0.0) {
+                            $o['driver_lat'] = $dLat;
+                            $o['driver_lng'] = $dLng;
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
         return $this->response->setJSON(['ok' => true, 'data' => $o]);
     }
 

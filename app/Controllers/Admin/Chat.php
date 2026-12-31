@@ -105,6 +105,25 @@ class Chat extends BaseController
             'updated_at'      => $now,
         ]);
 
+        // Push Notification FCM bersuara ke HP pembeli
+        try {
+            $conv = $db->table('conversations c')
+                ->select('c.user_id, s.name as store_name')
+                ->join('stores s', 's.id = c.store_id', 'left')
+                ->where('c.id', $convId)
+                ->get()
+                ->getRowArray();
+            if ($conv && !empty($conv['user_id'])) {
+                $storeName = trim((string)($conv['store_name'] ?? 'Penjual LopiShop'));
+                (new \App\Libraries\FcmService())->sendToUser(
+                    (int)$conv['user_id'],
+                    "Pesan dari {$storeName} 💬",
+                    mb_substr($body, 0, 140),
+                    ['type' => 'chat', 'conversation_id' => (string)$convId]
+                );
+            }
+        } catch (\Throwable $e) {}
+
         return $this->response->setJSON(['ok' => true]);
     }
 }

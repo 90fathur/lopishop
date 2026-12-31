@@ -114,6 +114,19 @@ class Payment extends BaseController
                 }
             } catch (\Throwable $e) {}
 
+            // Push Notification FCM bersuara ke HP pembeli
+            try {
+                if (!empty($order['user_id'])) {
+                    $amtFmt = 'Rp ' . number_format((float)$order['total_amount'], 0, ',', '.');
+                    (new \App\Libraries\FcmService())->sendToUser(
+                        (int)$order['user_id'],
+                        'Pembayaran Lunas! 🎉',
+                        "Invoice {$order['invoice_no']} ({$amtFmt}) sudah diterima. Penjual segera memproses pesananmu.",
+                        ['type' => 'order_paid', 'invoice_no' => (string)$order['invoice_no']]
+                    );
+                }
+            } catch (\Throwable $e) {}
+
             return $this->response->setJSON(['ok' => true, 'status' => 'paid', 'redirect' => base_url('track/' . $invoiceNo)]);
         }
 
