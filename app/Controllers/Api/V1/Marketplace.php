@@ -40,7 +40,7 @@ class Marketplace extends BaseController
         $offset = max(0, (int)($this->request->getGet('offset') ?? 0));
 
         $b = $db->table('products p')
-            ->select('p.id, p.store_id, p.category_id, p.name, p.slug, p.price, p.weight_grams, p.stock, p.image, p.sold_count, s.name as store_name, s.city as store_city, c.name as category_name, c.slug as category_slug')
+            ->select('p.id, p.store_id, p.category_id, p.name, p.slug, p.price, p.weight_grams, p.stock, p.image, p.sold_count, s.name as store_name, s.city as store_city, s.latitude as store_lat, s.longitude as store_lng, c.name as category_name, c.slug as category_slug')
             ->join('stores s', 's.id = p.store_id', 'inner')
             ->join('categories c', 'c.id = p.category_id', 'left')
             ->where('p.is_active', 1)
@@ -817,6 +817,47 @@ class Marketplace extends BaseController
                 'body'        => $cleanBody,
                 'created_at'  => $now,
             ],
+        ]);
+    }
+
+    public function notificationsSummary()
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setJSON([
+                'ok'             => true,
+                'unread_chats'   => 0,
+                'unpaid_orders'  => 0,
+                'shipped_orders' => 0,
+                'total_badge'    => 0,
+            ]);
+        }
+
+        $unreadChats = (int)$db->table('messages m')
+            ->join('conversations c', 'c.id = m.conversation_id', 'inner')
+            ->where('c.user_id', $userId)
+            ->where('m.sender_role !=', 'customer')
+            ->where('m.is_read', 0)
+            ->countAllResults();
+
+        $unpaidOrders = (int)$db->table('orders')
+            ->where('user_id', $userId)
+            ->where('payment_status', 'unpaid')
+            ->where('order_status !=', 'cancelled')
+            ->countAllResults();
+
+        $shippedOrders = (int)$db->table('orders')
+            ->where('user_id', $userId)
+            ->where('order_status', 'shipped')
+            ->countAllResults();
+
+        return $this->response->setJSON([
+            'ok'             => true,
+            'unread_chats'   => $unreadChats,
+            'unpaid_orders'  => $unpaidOrders,
+            'shipped_orders' => $shippedOrders,
+            'total_badge'    => $unreadChats + $unpaidOrders + $shippedOrders,
         ]);
     }
 }

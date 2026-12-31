@@ -68,6 +68,7 @@ $routes->group('api', static function ($routes) {
         $routes->post('chat/start', 'Marketplace::chatStart');
         $routes->get('chat/(:num)/messages', 'Marketplace::chatMessages/$1');
         $routes->post('chat/(:num)/send', 'Marketplace::chatSend/$1');
+        $routes->get('notifications/summary', 'Marketplace::notificationsSummary');
     });
 });
 
