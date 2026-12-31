@@ -1,4 +1,4 @@
-<?= $this->extend('layouts/main') ?>
+﻿<?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
 <h1 style="margin:0 0 16px;font-size:1.35rem;"><i class="fa-solid fa-bag-shopping" style="color:var(--teal);"></i> Checkout Multi-Ekspedisi</h1>
@@ -14,7 +14,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
             <h2 style="margin:0;font-size:1.02rem;">Data Penerima &amp; Alamat</h2>
             <?php if (session()->get('lopi_user_id')): ?>
-                <button type="button" onclick="saveCurrentAddress()" style="border:1px solid #d9480f;background:#fff7ed;color:#9a3412;border-radius:7px;padding:4px 10px;font-size:0.74rem;font-weight:700;cursor:pointer;">
+                <button type="button" onclick="saveCurrentAddress()" style="border:1px solid #0e1b38;background:#f1f5f9;color:#9a3412;border-radius:7px;padding:4px 10px;font-size:0.74rem;font-weight:700;cursor:pointer;">
                     <i class="fa-solid fa-bookmark"></i> Simpan Penerima Ini
                 </button>
             <?php endif; ?>
@@ -23,7 +23,7 @@
         <?php if (!empty($addresses)): ?>
             <div style="margin-bottom:12px;">
                 <div style="font-size:0.76rem;font-weight:700;color:var(--muted);margin-bottom:6px;">
-                    <i class="fa-solid fa-address-book" style="color:#d9480f;"></i> Penerima Tersimpan (klik untuk mengisi otomatis):
+                    <i class="fa-solid fa-address-book" style="color:#0e1b38;"></i> Penerima Tersimpan (klik untuk mengisi otomatis):
                 </div>
                 <div id="savedAddrList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;">
                     <?php foreach ($addresses as $ad): ?>
@@ -71,19 +71,19 @@
             <textarea id="shipAddress" name="shipping_address" rows="2" required placeholder="Nama jalan, nomor rumah, kelurahan/kecamatan" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;"></textarea>
         </div>
         <?php if (session()->get('lopi_user_id')): ?>
-            <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:9px;padding:8px 10px;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.78rem;">
+            <div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.78rem;">
                 <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;color:#9a3412;">
                     <input type="checkbox" name="save_address" value="1">
                     Simpan ke buku alamat untuk order berikutnya
                 </label>
-                <input type="text" id="addrLabel" name="address_label" value="Rumah" placeholder="Label: Rumah / Kantor" style="width:120px;padding:4px 8px;border:1px solid #fdba74;border-radius:6px;font-size:0.75rem;background:#fff;">
+                <input type="text" id="addrLabel" name="address_label" value="Rumah" placeholder="Label: Rumah / Kantor" style="width:120px;padding:4px 8px;border:1px solid #fdb813;border-radius:6px;font-size:0.75rem;background:#fff;">
             </div>
         <?php endif; ?>
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
         <div style="margin-bottom:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-                <label style="font-size:0.82rem;font-weight:700;"><i class="fa-solid fa-map-location-dot" style="color:#d9480f;"></i> Pilih Titik Antar di Peta (Kurir Maijek)</label>
-                <button type="button" onclick="useMyGps()" style="border:1px solid #d9480f;background:#fff7ed;color:#9a3412;border-radius:7px;padding:4px 9px;font-size:0.74rem;font-weight:700;cursor:pointer;">
+                <label style="font-size:0.82rem;font-weight:700;"><i class="fa-solid fa-map-location-dot" style="color:#0e1b38;"></i> Pilih Titik Antar di Peta (Kurir Maijek)</label>
+                <button type="button" onclick="useMyGps()" style="border:1px solid #0e1b38;background:#f1f5f9;color:#9a3412;border-radius:7px;padding:4px 9px;font-size:0.74rem;font-weight:700;cursor:pointer;">
                     <i class="fa-solid fa-location-crosshairs"></i> Pakai Lokasi Saya
                 </button>
             </div>
@@ -288,13 +288,13 @@
             iconSize: [26, 26], iconAnchor: [13, 13], className: ''
         });
         const buyerIcon = L.divIcon({
-            html: '<div style="background:#d9480f;color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 3px 8px rgba(217,72,15,.45);font-size:14px;">📍</div>',
+            html: '<div style="background:#0e1b38;color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 3px 8px rgba(217,72,15,.45);font-size:14px;">📍</div>',
             iconSize: [30, 30], iconAnchor: [15, 15], className: ''
         });
 
         L.marker([storeLat, storeLng], { icon: storeIcon }).addTo(map).bindPopup('Titik Jemput Toko');
         const buyerMarker = L.marker([initLat, initLng], { draggable: true, icon: buyerIcon }).addTo(map).bindPopup('Titik Antar Pembeli');
-        const line = L.polyline([[storeLat, storeLng], [initLat, initLng]], { color: '#d9480f', weight: 2, dashArray: '5,6' }).addTo(map);
+        const line = L.polyline([[storeLat, storeLng], [initLat, initLng]], { color: '#0e1b38', weight: 2, dashArray: '5,6' }).addTo(map);
 
         function haversineKm(lat1, lon1, lat2, lon2) {
             const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
@@ -308,7 +308,7 @@
             buyerMarker.setLatLng([lat, lng]);
             line.setLatLngs([[storeLat, storeLng], [lat, lng]]);
             const km = haversineKm(storeLat, storeLng, lat, lng);
-            document.getElementById('mapDistInfo').innerHTML = 'Jarak lurus toko → titik antar: <strong style="color:#d9480f;">± ' + km.toFixed(2) + ' km</strong> (geser pin untuk mengubah).';
+            document.getElementById('mapDistInfo').innerHTML = 'Jarak lurus toko → titik antar: <strong style="color:#0e1b38;">± ' + km.toFixed(2) + ' km</strong> (geser pin untuk mengubah).';
             if (refreshRates) loadRates();
         }
 
@@ -332,8 +332,8 @@
                 c.style.background = '#fafafa';
             });
             if (el) {
-                el.style.borderColor = '#d9480f';
-                el.style.background = '#fff7ed';
+                el.style.borderColor = '#0e1b38';
+                el.style.background = '#f1f5f9';
             }
             if (ad.lat && ad.lng && window.setCheckoutMapPoint) {
                 window.setCheckoutMapPoint(Number(ad.lat), Number(ad.lng));

@@ -1,4 +1,4 @@
-<?= $this->extend('layouts/main') ?>
+﻿<?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
 <style>
@@ -18,7 +18,7 @@
         width: 68px;
         height: 68px;
         border-radius: 16px;
-        background: #d9480f;
+        background: #0e1b38;
         color: #fff;
         display: inline-flex;
         align-items: center;
@@ -43,7 +43,7 @@
         margin-bottom: 18px;
     }
     .voucher-card {
-        background: #fff7ed;
+        background: #f1f5f9;
         border: 1.5px dashed #fb923c;
         border-radius: 12px;
         padding: 12px 14px;
@@ -116,7 +116,7 @@
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h1 style="margin:0;font-size:1.3rem;"><?= esc($store['name']) ?></h1>
                 <?php if (!empty($store['is_verified'])): ?>
-                    <span style="background:#d9480f;color:#fff;padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;">
+                    <span style="background:#0e1b38;color:#fff;padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;">
                         <i class="fa-solid fa-circle-check"></i> Official / Verified
                     </span>
                 <?php endif; ?>
@@ -146,7 +146,7 @@
 
 <!-- VOUCHER KHUSUS TOKO -->
 <?php if (!empty($vouchers)): ?>
-    <div style="font-weight:800;font-size:0.95rem;margin-bottom:8px;"><i class="fa-solid fa-ticket" style="color:#d9480f;"></i> Voucher Eksklusif Toko Ini</div>
+    <div style="font-weight:800;font-size:0.95rem;margin-bottom:8px;"><i class="fa-solid fa-ticket" style="color:#0e1b38;"></i> Voucher Eksklusif Toko Ini</div>
     <div class="voucher-strip">
         <?php foreach ($vouchers as $v): ?>
             <div class="voucher-card">
@@ -168,9 +168,9 @@
 <!-- Filter & Search inside store -->
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <a href="<?= base_url('toko/' . $store['slug']) ?>" class="btn-outline" style="padding:5px 12px;font-size:0.78rem;<?= empty($activeCat) ? 'background:#d9480f;color:#fff;border-color:#d9480f;' : 'border-color:#e5e7eb;color:#18181b;' ?>">Semua Produk</a>
+        <a href="<?= base_url('toko/' . $store['slug']) ?>" class="btn-outline" style="padding:5px 12px;font-size:0.78rem;<?= empty($activeCat) ? 'background:#0e1b38;color:#fff;border-color:#0e1b38;' : 'border-color:#e5e7eb;color:#18181b;' ?>">Semua Produk</a>
         <?php foreach ($categories as $c): ?>
-            <a href="<?= base_url('toko/' . $store['slug'] . '?category=' . urlencode($c['slug'])) ?>" class="btn-outline" style="padding:5px 12px;font-size:0.78rem;<?= ($activeCat ?? '') === $c['slug'] ? 'background:#d9480f;color:#fff;border-color:#d9480f;' : 'border-color:#e5e7eb;color:#18181b;' ?>">
+            <a href="<?= base_url('toko/' . $store['slug'] . '?category=' . urlencode($c['slug'])) ?>" class="btn-outline" style="padding:5px 12px;font-size:0.78rem;<?= ($activeCat ?? '') === $c['slug'] ? 'background:#0e1b38;color:#fff;border-color:#0e1b38;' : 'border-color:#e5e7eb;color:#18181b;' ?>">
                 <?= esc($c['name']) ?>
             </a>
         <?php endforeach; ?>
@@ -205,7 +205,7 @@
                     <div style="margin-top:auto;">
                         <?php if (!empty($p['is_promo'])): ?>
                             <div style="font-size:0.72rem;color:var(--muted);text-decoration:line-through;">Rp <?= number_format((float)$p['price'], 0, ',', '.') ?></div>
-                            <div style="font-size:1.02rem;font-weight:800;color:#d9480f;">Rp <?= number_format((float)$p['final_price'], 0, ',', '.') ?></div>
+                            <div style="font-size:1.02rem;font-weight:800;color:#0e1b38;">Rp <?= number_format((float)$p['final_price'], 0, ',', '.') ?></div>
                         <?php else: ?>
                             <div style="font-size:1.02rem;font-weight:800;color:var(--text);">Rp <?= number_format((float)$p['price'], 0, ',', '.') ?></div>
                         <?php endif; ?>

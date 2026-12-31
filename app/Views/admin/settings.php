@@ -1,4 +1,4 @@
-<?= $this->extend('admin/layout') ?>
+﻿<?= $this->extend('admin/layout') ?>
 
 <?= $this->section('content') ?>
 <a href="<?= base_url('admin') ?>" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--muted);font-size:0.84rem;margin-bottom:12px;">
@@ -54,7 +54,7 @@
         </div>
 
         <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;">
-        <h2 style="margin:0 0 6px;font-size:1.05rem;"><i class="fa-solid fa-qrcode" style="color:#d9480f;"></i> Pembayaran QRIS NotivGo (Opsi 1 — Tanpa Ubah Webhook Maijek)</h2>
+        <h2 style="margin:0 0 6px;font-size:1.05rem;"><i class="fa-solid fa-qrcode" style="color:#0e1b38;"></i> Pembayaran QRIS NotivGo (Opsi 1 — Tanpa Ubah Webhook Maijek)</h2>
         <p style="margin:0 0 10px;font-size:0.8rem;color:var(--muted);">
             Memakai API Key NotivGo yang sama dengan <strong>QRIS ID berbeda</strong> (default: <code>14</code>). Webhook di portal NotivGo <strong>tetap untuk Maijek</strong>; LopiShop otomatis cek status lunas via API <code>GET /v1/orders/{ref}</code>.
         </p>

@@ -1,9 +1,9 @@
-<?= $this->extend('layouts/main') ?>
+﻿<?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
 <div style="max-width:460px;margin:18px auto;">
     <div class="card" style="padding:24px;text-align:center;">
-        <div style="display:inline-flex;align-items:center;gap:6px;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;padding:4px 12px;border-radius:999px;font-size:0.75rem;font-weight:800;margin-bottom:10px;">
+        <div style="display:inline-flex;align-items:center;gap:6px;background:#f1f5f9;color:#9a3412;border:1px solid #cbd5e1;padding:4px 12px;border-radius:999px;font-size:0.75rem;font-weight:800;margin-bottom:10px;">
             <i class="fa-solid fa-qrcode"></i> QRIS Dinamis • NotivGo
         </div>
         <h1 style="margin:0 0 4px;font-size:1.3rem;">Selesaikan Pembayaran</h1>
@@ -11,7 +11,7 @@
 
         <div style="background:#f4f5f6;border-radius:12px;padding:12px;margin-bottom:16px;">
             <div style="font-size:0.76rem;color:var(--muted);">Total yang Harus Dibayar</div>
-            <div style="font-size:1.65rem;font-weight:800;color:#d9480f;">Rp <?= number_format((float)$order['total_amount'], 0, ',', '.') ?></div>
+            <div style="font-size:1.65rem;font-weight:800;color:#0e1b38;">Rp <?= number_format((float)$order['total_amount'], 0, ',', '.') ?></div>
         </div>
 
         <?php if (!empty($errorMsg)): ?>

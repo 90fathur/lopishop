@@ -1,4 +1,4 @@
-<?= $this->extend('admin/layout') ?>
+﻿<?= $this->extend('admin/layout') ?>
 
 <?= $this->section('content') ?>
 <div class="card" style="margin-bottom:14px;">
@@ -212,10 +212,10 @@ function renderEditGallery(list) {
     if (!list.length) { wrap.innerHTML = ''; return; }
     let html = '<div style="font-size:11px;font-weight:600;margin-bottom:4px;">Galeri Saat Ini (' + list.length + ' foto)</div><div style="display:flex;gap:8px;flex-wrap:wrap;">';
     list.forEach(img => {
-        html += '<div id="gimg-' + img.id + '" style="border:1.5px solid ' + (img.is_primary ? '#d9480f' : '#e5e7eb') + ';border-radius:8px;padding:4px;background:#fff;text-align:center;width:82px;">'
+        html += '<div id="gimg-' + img.id + '" style="border:1.5px solid ' + (img.is_primary ? '#0e1b38' : '#e5e7eb') + ';border-radius:8px;padding:4px;background:#fff;text-align:center;width:82px;">'
             + '<img src="' + img.image_url + '" style="width:72px;height:56px;object-fit:cover;border-radius:5px;display:block;margin-bottom:4px;">'
             + (img.is_primary
-                ? '<div style="font-size:9px;font-weight:800;color:#d9480f;">UTAMA</div>'
+                ? '<div style="font-size:9px;font-weight:800;color:#0e1b38;">UTAMA</div>'
                 : '<button type="button" onclick="setPrimaryImg(' + img.id + ')" style="font-size:9px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;background:#f8fafc;cursor:pointer;margin-right:2px;">Utama</button>')
             + '<button type="button" onclick="deleteGalleryImg(' + img.id + ')" style="font-size:9px;padding:2px 4px;border:1px solid #fca5a5;border-radius:4px;background:#fee2e2;color:#991b1b;cursor:pointer;">Hapus</button>'
             + '</div>';

@@ -12,17 +12,17 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
         :root {
-            --navy: #18181b;
-            --navy-2: #27272a;
-            --teal: #d9480f;
-            --teal-dark: #b83b0b;
-            --amber: #f59e0b;
+            --navy: #0e1b38;
+            --navy-2: #162b56;
+            --teal: #0e1b38;
+            --teal-dark: #080f20;
+            --amber: #fdb813;
             --rose: #dc2626;
-            --bg: #f4f5f6;
+            --bg: #f8fafc;
             --card: #ffffff;
-            --border: #e5e7eb;
-            --text: #18181b;
-            --muted: #52525b;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
         }
 
         * {
@@ -73,7 +73,7 @@
             width: 30px;
             height: 30px;
             border-radius: 9px;
-            background: #d9480f;
+            background: #0e1b38;
             display: inline-flex;
             align-items: center;
             justify-content: center;

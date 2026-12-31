@@ -1,4 +1,4 @@
-<?= $this->extend('layouts/main') ?>
+﻿<?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
 <a href="<?= base_url('/') ?>" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--muted);font-size:0.84rem;font-weight:600;margin-bottom:14px;">
@@ -27,14 +27,14 @@
                          onclick="switchProdImg(this)"
                          class="prod-thumb <?= $gi === 0 ? 'active' : '' ?>"
                          alt="Foto <?= $gi + 1 ?>"
-                         style="width:66px;height:66px;object-fit:cover;border-radius:10px;cursor:pointer;flex-shrink:0;border:2px solid <?= $gi === 0 ? '#d9480f' : '#e5e7eb' ?>;">
+                         style="width:66px;height:66px;object-fit:cover;border-radius:10px;cursor:pointer;flex-shrink:0;border:2px solid <?= $gi === 0 ? '#0e1b38' : '#e5e7eb' ?>;">
                 <?php endforeach; ?>
             </div>
             <script>
             function switchProdImg(el) {
                 document.getElementById('mainProdImg').src = el.src;
                 document.querySelectorAll('.prod-thumb').forEach(t => t.style.borderColor = '#e5e7eb');
-                el.style.borderColor = '#d9480f';
+                el.style.borderColor = '#0e1b38';
             }
             </script>
         <?php endif; ?>
@@ -74,7 +74,7 @@
                         <button type="button"
                                 class="var-pill"
                                 onclick="pickVariant(<?= (int)$vr['id'] ?>, <?= (float)$vr['price'] ?>, <?= (int)$vr['stock'] ?>, this)"
-                                style="padding:7px 13px;border-radius:9px;border:1.5px solid <?= $vi === 0 ? '#d9480f' : '#d4d4d8' ?>;background:<?= $vi === 0 ? '#fff7ed' : '#fff' ?>;color:#18181b;font-size:0.8rem;font-weight:700;cursor:pointer;">
+                                style="padding:7px 13px;border-radius:9px;border:1.5px solid <?= $vi === 0 ? '#0e1b38' : '#d4d4d8' ?>;background:<?= $vi === 0 ? '#f1f5f9' : '#fff' ?>;color:#18181b;font-size:0.8rem;font-weight:700;cursor:pointer;">
                             <?= esc($vr['variant_name']) ?>
                         </button>
                     <?php endforeach; ?>
@@ -184,8 +184,8 @@ function pickVariant(id, price, stock, btn) {
         b.style.borderColor = '#d4d4d8';
         b.style.background = '#fff';
     });
-    btn.style.borderColor = '#d9480f';
-    btn.style.background = '#fff7ed';
+    btn.style.borderColor = '#0e1b38';
+    btn.style.background = '#f1f5f9';
 }
 </script>
 <?= $this->endSection() ?>

@@ -21,9 +21,12 @@
         :root {
             --navy: #18181b;
             --navy-soft: #27272a;
-            --teal: #d9480f;
-            --teal-dark: #b83b0b;
-            --teal-light: #fff7ed;
+            --teal: #0e1b38;
+            --teal-dark: #080f20;
+            --teal-light: #f1f5f9;
+            --gold: #fdb813;
+            --gold-dark: #e5a000;
+            --gold-light: #fff8e7;
             --amber: #f59e0b;
             --rose: #dc2626;
             --bg: #f4f5f6;
@@ -122,7 +125,7 @@
             width: 36px;
             height: 36px;
             border-radius: 10px;
-            background: #d9480f;
+            background: #0e1b38;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -411,7 +414,7 @@
             right: 22px;
             bottom: 22px;
             z-index: 90;
-            background: #d9480f;
+            background: #0e1b38;
             color: #fff;
             border: none;
             border-radius: 999px;
