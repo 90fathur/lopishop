@@ -3,7 +3,7 @@
 <?= $this->section('content') ?>
 <div style="max-width:440px;margin:28px auto;">
     <div class="card" style="padding:30px 26px;text-align:center;">
-        <img src="<?= base_url('assets/logo-lopishop.svg') ?>" alt="LopiShop" width="60" height="60" style="border-radius:16px;margin-bottom:14px;display:inline-block;box-shadow:0 8px 20px rgba(217,72,15,0.22);">
+        <img src="<?= base_url('assets/img/lopishop-logo.png') ?>" alt="LopiShop" width="60" height="60" style="border-radius:16px;margin-bottom:14px;display:inline-block;box-shadow:0 8px 20px rgba(14,27,56,0.28);">
         <h1 style="margin:0 0 6px;font-size:1.45rem;letter-spacing:-0.4px;">Masuk ke LopiShop</h1>
         <p style="margin:0 0 22px;font-size:0.86rem;color:var(--muted);line-height:1.5;">
             Praktis &amp; aman tanpa hafal password. Gunakan <strong>Akun Google</strong> Anda untuk chat penjual, simpan wishlist, tulis ulasan, dan pantau pesanan.

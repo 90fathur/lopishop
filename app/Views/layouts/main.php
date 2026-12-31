@@ -5,12 +5,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= esc($title ?? 'LopiShop — Belanja Lokal, Kirim ke Mana Saja') ?></title>
-    <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/logo-lopishop.svg') ?>">
+    <link rel="icon" type="image/png" href="<?= base_url('favicon.png') ?>">
     <meta property="og:site_name" content="LopiShop">
     <meta property="og:type" content="<?= esc($og['type'] ?? 'website') ?>">
     <meta property="og:title" content="<?= esc($og['title'] ?? ($title ?? 'LopiShop — Belanja Lokal, Kirim ke Mana Saja')) ?>">
     <meta property="og:description" content="<?= esc($og['description'] ?? 'Marketplace lokal modern dengan Live Chat, Login Google, QRIS NotivGo, dan Kurir Instan Maijek.') ?>">
-    <meta property="og:image" content="<?= esc($og['image'] ?? base_url('assets/logo-lopishop.svg')) ?>">
+    <meta property="og:image" content="<?= esc($og['image'] ?? base_url('assets/img/lopishop-logo.png')) ?>">
     <meta property="og:url" content="<?= esc($og['url'] ?? current_url()) ?>">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -692,7 +692,7 @@
     <header class="topbar">
         <div class="topbar-inner">
             <a href="<?= base_url('/') ?>" class="brand">
-                <img src="<?= base_url('assets/logo-lopishop.svg') ?>" alt="LopiShop" width="36" height="36" style="border-radius:10px;display:block;flex-shrink:0;">
+                <img src="<?= base_url('assets/img/lopishop-logo.png') ?>" alt="LopiShop" width="36" height="36" style="border-radius:10px;display:block;flex-shrink:0;">
                 <span>Lopi<span style="color: var(--teal);">Shop</span></span>
             </a>
             <?php if ($loggedUserId > 0): ?>
@@ -757,7 +757,7 @@
         <div class="footer-inner">
             <div>
                 <div style="display:flex;align-items:center;gap:8px;color:#fff;font-weight:800;font-size:1.15rem;margin-bottom:8px;">
-                    <img src="<?= base_url('assets/logo-lopishop.svg') ?>" alt="LopiShop" width="32" height="32" style="border-radius:9px;display:block;flex-shrink:0;">
+                    <img src="<?= base_url('assets/img/lopishop-logo.png') ?>" alt="LopiShop" width="32" height="32" style="border-radius:9px;display:block;flex-shrink:0;">
                     <span>Lopi<span style="color:#5eead4;">Shop</span></span>
                 </div>
                 <p style="font-size:0.82rem;line-height:1.65;color:#94a3b8;margin:0;">
