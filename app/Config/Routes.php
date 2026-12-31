@@ -58,8 +58,16 @@ $routes->group('api', static function ($routes) {
         $routes->post('voucher/check', 'Marketplace::checkVoucher');
         $routes->post('shipping/rates', 'Marketplace::shippingRates');
         $routes->post('orders/create', 'Marketplace::createOrder');
+        $routes->get('orders/my', 'Marketplace::myOrders');
+        $routes->post('orders/(:num)/cancel', 'Marketplace::cancelOrder/$1');
+        $routes->post('orders/(:num)/complete', 'Marketplace::completeOrder/$1');
         $routes->get('orders/payment-status/(:segment)', 'Marketplace::paymentStatus/$1');
         $routes->get('orders/track/(:segment)', 'Marketplace::trackOrder/$1');
+        $routes->post('products/(:num)/review', 'Marketplace::addReview/$1');
+        $routes->get('chat/conversations', 'Marketplace::chatConversations');
+        $routes->post('chat/start', 'Marketplace::chatStart');
+        $routes->get('chat/(:num)/messages', 'Marketplace::chatMessages/$1');
+        $routes->post('chat/(:num)/send', 'Marketplace::chatSend/$1');
     });
 });
 

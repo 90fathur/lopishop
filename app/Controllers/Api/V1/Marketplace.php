@@ -528,4 +528,295 @@ class Marketplace extends BaseController
     {
         return (new \App\Controllers\Payment())->status($invoiceNo);
     }
+
+    private function requireAuthUserId($db): int
+    {
+        $authHeader = $this->request->getHeaderLine('Authorization');
+        if (!preg_match('/^Bearer\s+(.+)$/i', $authHeader, $m)) {
+            return 0;
+        }
+        $parts = explode('.', trim($m[1]));
+        if (count($parts) !== 2) {
+            return 0;
+        }
+        $secret = $this->getSetting($db, 'google_client_secret') ?: 'lopishop_fallback_secret_key';
+        $expected = rtrim(strtr(base64_encode(hash_hmac('sha256', $parts[0], $secret, true)), '+/', '-_'), '=');
+        if (!hash_equals($expected, $parts[1])) {
+            return 0;
+        }
+        $tokData = json_decode((string)base64_decode(strtr($parts[0], '-_', '+/')), true);
+        return (int)($tokData['uid'] ?? 0);
+    }
+
+    public function myOrders()
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'need_login' => true, 'message' => 'Silakan login dengan Google terlebih dahulu.']);
+        }
+
+        $orders = $db->table('orders o')
+            ->select('o.*, s.name as store_name, s.city as store_city, sh.tracking_code, sh.status as ship_status, sh.driver_name, sh.driver_plate')
+            ->join('stores s', 's.id = o.store_id', 'left')
+            ->join('shipments sh', 'sh.order_id = o.id', 'left')
+            ->where('o.user_id', $userId)
+            ->orderBy('o.id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($orders as &$o) {
+            $o['items'] = $db->table('order_items oi')
+                ->select('oi.id, oi.product_id, oi.product_name, oi.variant_name, oi.price, oi.qty, oi.subtotal, p.slug as product_slug, p.image as product_image')
+                ->join('products p', 'p.id = oi.product_id', 'left')
+                ->where('oi.order_id', (int)$o['id'])
+                ->get()
+                ->getResultArray();
+        }
+        unset($o);
+
+        return $this->response->setJSON(['ok' => true, 'data' => $orders]);
+    }
+
+    public function cancelOrder(int $orderId)
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'message' => 'Silakan login terlebih dahulu.']);
+        }
+
+        $order = $db->table('orders')->where('id', $orderId)->where('user_id', $userId)->get()->getRowArray();
+        if (!$order) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Pesanan tidak ditemukan.']);
+        }
+        if (($order['order_status'] ?? '') !== 'pending') {
+            return $this->response->setStatusCode(409)->setJSON(['ok' => false, 'message' => 'Pesanan sudah diproses atau dikirim sehingga tidak dapat dibatalkan.']);
+        }
+
+        $db->transStart();
+        $db->table('orders')->where('id', $orderId)->update([
+            'order_status' => 'cancelled',
+            'updated_at'   => date('Y-m-d H:i:s'),
+        ]);
+        $items = $db->table('order_items')->where('order_id', $orderId)->get()->getResultArray();
+        foreach ($items as $it) {
+            $qty = max(1, (int)$it['qty']);
+            $db->table('products')->where('id', (int)$it['product_id'])->set('stock', 'stock + ' . $qty, false)->update();
+            if (!empty($it['variant_id']) && $db->tableExists('product_variants')) {
+                $db->table('product_variants')->where('id', (int)$it['variant_id'])->set('stock', 'stock + ' . $qty, false)->update();
+            }
+        }
+        $db->transComplete();
+
+        return $this->response->setJSON(['ok' => true, 'message' => 'Pesanan berhasil dibatalkan & stok telah dikembalikan.']);
+    }
+
+    public function completeOrder(int $orderId)
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'message' => 'Silakan login terlebih dahulu.']);
+        }
+
+        $order = $db->table('orders')->where('id', $orderId)->where('user_id', $userId)->get()->getRowArray();
+        if (!$order) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Pesanan tidak ditemukan.']);
+        }
+
+        $db->table('orders')->where('id', $orderId)->update([
+            'order_status'   => 'completed',
+            'payment_status' => 'paid',
+            'updated_at'     => date('Y-m-d H:i:s'),
+        ]);
+        \App\Libraries\WalletService::creditOrderToSeller($orderId);
+
+        return $this->response->setJSON(['ok' => true, 'message' => 'Pesanan selesai diterima! Silakan beri ulasan produk.']);
+    }
+
+    public function addReview(int $productId)
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'message' => 'Silakan login dengan Google untuk memberi ulasan.']);
+        }
+
+        $payload = $this->request->getJSON(true) ?: $this->request->getPost();
+        $rating = min(5, max(1, (int)($payload['rating'] ?? 5)));
+        $comment = trim((string)($payload['comment'] ?? ''));
+
+        $product = $db->table('products')->where('id', $productId)->get()->getRowArray();
+        if (!$product) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Produk tidak ditemukan.']);
+        }
+
+        $db->table('product_reviews')->insert([
+            'product_id' => $productId,
+            'user_id'    => $userId,
+            'rating'     => $rating,
+            'comment'    => mb_substr($comment, 0, 1000),
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $this->response->setJSON(['ok' => true, 'message' => 'Terima kasih! Ulasan Anda berhasil dikirim.']);
+    }
+
+    public function chatConversations()
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'need_login' => true, 'message' => 'Silakan login dengan Google untuk membuka chat.']);
+        }
+
+        $rows = $db->table('conversations c')
+            ->select('c.id, c.store_id, c.product_id, c.last_message, c.last_message_at, s.name as store_name, s.city as store_city, p.name as product_name')
+            ->select("(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.sender_role != 'customer' AND m.is_read = 0) as unread_count", false)
+            ->join('stores s', 's.id = c.store_id', 'left')
+            ->join('products p', 'p.id = c.product_id', 'left')
+            ->where('c.user_id', $userId)
+            ->orderBy('c.last_message_at', 'DESC')
+            ->orderBy('c.id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        return $this->response->setJSON(['ok' => true, 'data' => $rows]);
+    }
+
+    public function chatStart()
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'need_login' => true, 'message' => 'Silakan login dengan Google untuk chat penjual.']);
+        }
+
+        $payload = $this->request->getJSON(true) ?: $this->request->getPost();
+        $storeId = (int)($payload['store_id'] ?? 0);
+        $productId = (int)($payload['product_id'] ?? 0);
+
+        $store = $db->table('stores')->where('id', $storeId)->get()->getRowArray();
+        if (!$store) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Toko tidak ditemukan.']);
+        }
+
+        $conv = $db->table('conversations')->where('user_id', $userId)->where('store_id', $storeId)->get()->getRowArray();
+        $now = date('Y-m-d H:i:s');
+        if (!$conv) {
+            $db->table('conversations')->insert([
+                'user_id'         => $userId,
+                'store_id'        => $storeId,
+                'product_id'      => $productId > 0 ? $productId : null,
+                'last_message'    => 'Obrolan dimulai',
+                'last_message_at' => $now,
+                'created_at'      => $now,
+                'updated_at'      => $now,
+            ]);
+            $convId = (int)$db->insertID();
+        } else {
+            $convId = (int)$conv['id'];
+            if ($productId > 0) {
+                $db->table('conversations')->where('id', $convId)->update([
+                    'product_id' => $productId,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+
+        return $this->response->setJSON([
+            'ok'              => true,
+            'conversation_id' => $convId,
+            'store_name'      => (string)$store['name'],
+        ]);
+    }
+
+    public function chatMessages(int $convId)
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'need_login' => true]);
+        }
+
+        $conv = $db->table('conversations c')
+            ->select('c.id, c.store_id, c.product_id, s.name as store_name, s.city as store_city, p.name as product_name, p.price as product_price, p.slug as product_slug')
+            ->join('stores s', 's.id = c.store_id', 'left')
+            ->join('products p', 'p.id = c.product_id', 'left')
+            ->where('c.id', $convId)
+            ->where('c.user_id', $userId)
+            ->get()
+            ->getRowArray();
+
+        if (!$conv) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Percakapan tidak ditemukan.']);
+        }
+
+        $db->table('messages')
+            ->where('conversation_id', $convId)
+            ->where('sender_role !=', 'customer')
+            ->where('is_read', 0)
+            ->update(['is_read' => 1]);
+
+        $messages = $db->table('messages')
+            ->where('conversation_id', $convId)
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return $this->response->setJSON([
+            'ok'           => true,
+            'conversation' => $conv,
+            'messages'     => $messages,
+        ]);
+    }
+
+    public function chatSend(int $convId)
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'message' => 'Silakan login terlebih dahulu.']);
+        }
+
+        $payload = $this->request->getJSON(true) ?: $this->request->getPost();
+        $body = trim((string)($payload['body'] ?? ''));
+        if ($body === '') {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'Pesan tidak boleh kosong.']);
+        }
+
+        $conv = $db->table('conversations')->where('id', $convId)->where('user_id', $userId)->get()->getRowArray();
+        if (!$conv) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Percakapan tidak ditemukan.']);
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $cleanBody = mb_substr($body, 0, 1500);
+        $db->table('messages')->insert([
+            'conversation_id' => $convId,
+            'sender_id'       => $userId,
+            'sender_role'     => 'customer',
+            'body'            => $cleanBody,
+            'is_read'         => 0,
+            'created_at'      => $now,
+        ]);
+        $msgId = (int)$db->insertID();
+
+        $db->table('conversations')->where('id', $convId)->update([
+            'last_message'    => mb_substr($cleanBody, 0, 200),
+            'last_message_at' => $now,
+            'updated_at'      => $now,
+        ]);
+
+        return $this->response->setJSON([
+            'ok'      => true,
+            'message' => [
+                'id'          => $msgId,
+                'sender_role' => 'customer',
+                'body'        => $cleanBody,
+                'created_at'  => $now,
+            ],
+        ]);
+    }
 }
