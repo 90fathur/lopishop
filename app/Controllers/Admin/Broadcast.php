@@ -92,8 +92,31 @@ class Broadcast extends BaseController
             'created_by'     => (int)(session()->get('lopi_admin_id') ?? 0) ?: null,
             'created_at'     => date('Y-m-d H:i:s'),
         ]);
+        $notifId = (int)$db->insertID();
 
-        return redirect()->to('/admin/broadcast')->with('success', 'Iklan promo berhasil dikirim ke Notifikasi In-App APK LopiShop!');
+        // Kirim Push Notification FCM (berbunyi walau APK ditutup/mati!)
+        $pushNote = '';
+        try {
+            $fcm = new \App\Libraries\FcmService();
+            if ($fcm->isConfigured()) {
+                $topic = $targetZoneId > 0 ? ('lopishop_zone_' . $targetZoneId) : 'lopishop_promo';
+                $pushBody = $voucherCode !== '' ? ($message . " (Kode: {$voucherCode})") : $message;
+                $res = $fcm->sendToTopic($topic, $title, mb_substr($pushBody, 0, 240), [
+                    'type'         => 'promo',
+                    'notif_id'     => (string)$notifId,
+                    'voucher_code' => $voucherCode,
+                ]);
+                $pushNote = !empty($res['ok'])
+                    ? ' + Push Notification suara terkirim ke semua HP!'
+                    : ' (Tersimpan di In-App; push gagal: ' . ($res['message'] ?? '') . ')';
+            } else {
+                $pushNote = ' (Tersimpan di In-App; upload firebase-adminsdk.json ke server agar HP berbunyi saat aplikasi mati.)';
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Broadcast FCM error: ' . $e->getMessage());
+        }
+
+        return redirect()->to('/admin/broadcast')->with('success', 'Iklan promo berhasil disimpan!' . $pushNote);
     }
 
     public function toggle(int $id)

@@ -43,6 +43,8 @@ $RECYCLE.BIN/
 # as it poses a security risk.
 .env
 client_secret_*.json
+*firebase-adminsdk*.json
+firebase-adminsdk.json
 
 #-------------------------
 # Local Configuration

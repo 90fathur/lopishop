@@ -70,6 +70,7 @@ $routes->group('api', static function ($routes) {
         $routes->post('chat/(:num)/send', 'Marketplace::chatSend/$1');
         $routes->get('notifications/summary', 'Marketplace::notificationsSummary');
         $routes->get('notifications/promos', 'Marketplace::promoNotifications');
+        $routes->post('fcm/token', 'Marketplace::saveFcmToken');
     });
 });
 

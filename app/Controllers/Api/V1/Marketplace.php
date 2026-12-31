@@ -894,4 +894,29 @@ class Marketplace extends BaseController
         $rows = $b->orderBy('bn.id', 'DESC')->limit(30)->get()->getResultArray();
         return $this->response->setJSON(['ok' => true, 'data' => $rows]);
     }
+
+    public function saveFcmToken()
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'message' => 'Login diperlukan.']);
+        }
+
+        $payload = $this->request->getJSON(true) ?: $this->request->getPost();
+        $token = trim((string)($payload['fcm_token'] ?? ''));
+        if ($token === '') {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false, 'message' => 'fcm_token kosong.']);
+        }
+
+        if (!$db->fieldExists('fcm_token', 'users')) {
+            $db->query("ALTER TABLE users ADD COLUMN fcm_token VARCHAR(255) NULL DEFAULT NULL");
+        }
+        $db->table('users')->where('id', $userId)->update([
+            'fcm_token'  => mb_substr($token, 0, 255),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $this->response->setJSON(['ok' => true]);
+    }
 }
