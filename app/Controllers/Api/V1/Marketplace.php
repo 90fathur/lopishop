@@ -36,11 +36,14 @@ class Marketplace extends BaseController
         $q = trim((string)($this->request->getGet('q') ?? ''));
         $cat = trim((string)($this->request->getGet('category') ?? ''));
         $zoneId = (int)($this->request->getGet('zone_id') ?? 0);
+        $storeId = (int)($this->request->getGet('store_id') ?? 0);
+        $promoOnly = (string)($this->request->getGet('promo') ?? '') === '1';
+        $sort = trim((string)($this->request->getGet('sort') ?? 'popular'));
         $limit = min(50, max(1, (int)($this->request->getGet('limit') ?? 20)));
         $offset = max(0, (int)($this->request->getGet('offset') ?? 0));
 
         $b = $db->table('products p')
-            ->select('p.id, p.store_id, p.category_id, p.name, p.slug, p.price, p.weight_grams, p.stock, p.image, p.sold_count, s.name as store_name, s.city as store_city, s.latitude as store_lat, s.longitude as store_lng, c.name as category_name, c.slug as category_slug')
+            ->select('p.id, p.store_id, p.category_id, p.name, p.slug, p.price, p.promo_price, p.weight_grams, p.stock, p.image, p.sold_count, s.name as store_name, s.city as store_city, s.latitude as store_lat, s.longitude as store_lng, c.name as category_name, c.slug as category_slug')
             ->join('stores s', 's.id = p.store_id', 'inner')
             ->join('categories c', 'c.id = p.category_id', 'left')
             ->where('p.is_active', 1)
@@ -52,11 +55,32 @@ class Marketplace extends BaseController
         if ($zoneId > 0) {
             $b->where('s.zone_id', $zoneId);
         }
+        if ($storeId > 0) {
+            $b->where('p.store_id', $storeId);
+        }
+        if ($promoOnly) {
+            $b->where('p.promo_price >', 0)->where('p.promo_price < p.price', null, false);
+        }
         if ($q !== '') {
             $b->groupStart()->like('p.name', $q)->orLike('p.description', $q)->orLike('s.name', $q)->groupEnd();
         }
 
-        $rows = $b->orderBy('p.sold_count', 'DESC')->orderBy('p.id', 'DESC')->limit($limit, $offset)->get()->getResultArray();
+        switch ($sort) {
+            case 'newest':
+                $b->orderBy('p.id', 'DESC');
+                break;
+            case 'price_asc':
+                $b->orderBy('COALESCE(NULLIF(p.promo_price, 0), p.price)', 'ASC', false);
+                break;
+            case 'price_desc':
+                $b->orderBy('COALESCE(NULLIF(p.promo_price, 0), p.price)', 'DESC', false);
+                break;
+            default:
+                $b->orderBy('p.sold_count', 'DESC')->orderBy('p.id', 'DESC');
+                break;
+        }
+
+        $rows = $b->limit($limit, $offset)->get()->getResultArray();
         return $this->response->setJSON(['ok' => true, 'data' => $rows]);
     }
 
@@ -128,6 +152,100 @@ class Marketplace extends BaseController
             $b->where('zone_id', $zoneId);
         }
         return $this->response->setJSON(['ok' => true, 'data' => $b->orderBy('name', 'ASC')->get()->getResultArray()]);
+    }
+
+    public function storeDetail(string $slug)
+    {
+        $db = Database::connect();
+        $store = $db->table('stores')
+            ->select('id, name, slug, city, zone_id, address, latitude, longitude, is_verified')
+            ->where('slug', $slug)
+            ->where('is_active', 1)
+            ->get()
+            ->getRowArray();
+
+        if (!$store) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'message' => 'Toko tidak ditemukan.']);
+        }
+
+        $storeId = (int)$store['id'];
+        $userId = $this->requireAuthUserId($db);
+        $followerCount = 0;
+        $isFollowing = false;
+
+        if ($db->tableExists('store_followers')) {
+            $followerCount = (int)$db->table('store_followers')->where('store_id', $storeId)->countAllResults();
+            if ($userId > 0) {
+                $isFollowing = $db->table('store_followers')
+                    ->where('store_id', $storeId)
+                    ->where('user_id', $userId)
+                    ->countAllResults() > 0;
+            }
+        }
+
+        $vouchers = $db->tableExists('vouchers')
+            ? $db->table('vouchers')->where('store_id', $storeId)->where('is_active', 1)->get()->getResultArray()
+            : [];
+
+        $products = $db->table('products p')
+            ->select('p.id, p.store_id, p.category_id, p.name, p.slug, p.price, p.promo_price, p.weight_grams, p.stock, p.image, p.sold_count, s.name as store_name, s.city as store_city, s.latitude as store_lat, s.longitude as store_lng, c.name as category_name, c.slug as category_slug')
+            ->join('stores s', 's.id = p.store_id', 'inner')
+            ->join('categories c', 'c.id = p.category_id', 'left')
+            ->where('p.store_id', $storeId)
+            ->where('p.is_active', 1)
+            ->orderBy('p.sold_count', 'DESC')
+            ->orderBy('p.id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        return $this->response->setJSON([
+            'ok'             => true,
+            'store'          => $store,
+            'follower_count' => $followerCount,
+            'is_following'   => $isFollowing,
+            'vouchers'       => $vouchers,
+            'products'       => $products,
+        ]);
+    }
+
+    public function toggleStoreFollow(int $storeId)
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'message' => 'Silakan login dengan Google untuk mengikuti toko.']);
+        }
+
+        if (!$db->tableExists('store_followers')) {
+            $db->query("CREATE TABLE `store_followers` (
+                `id` INT NOT NULL AUTO_INCREMENT,
+                `store_id` INT NOT NULL,
+                `user_id` INT NOT NULL,
+                `created_at` DATETIME NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uq_sf` (`store_id`, `user_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        }
+
+        $exists = $db->table('store_followers')->where('store_id', $storeId)->where('user_id', $userId)->get()->getRowArray();
+        if ($exists) {
+            $db->table('store_followers')->where('id', (int)$exists['id'])->delete();
+            $following = false;
+        } else {
+            $db->table('store_followers')->insert([
+                'store_id'   => $storeId,
+                'user_id'    => $userId,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+            $following = true;
+        }
+        $count = (int)$db->table('store_followers')->where('store_id', $storeId)->countAllResults();
+
+        return $this->response->setJSON([
+            'ok'             => true,
+            'is_following'   => $following,
+            'follower_count' => $count,
+        ]);
     }
 
     public function checkVoucher()
