@@ -20,7 +20,7 @@
                 <input type="text" name="title" class="form-control" required maxlength="140" placeholder="Contoh: Flash Sale Akhir Tahun Diskon 50%!">
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
                 <div>
                     <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:4px;">Label / Badge</label>
                     <select name="badge" class="form-control">

@@ -54,7 +54,44 @@
             position: sticky;
             top: 0;
             height: 100vh;
+            overflow: hidden;
+        }
+
+        .adm-nav {
+            flex: 1;
+            min-height: 0;
             overflow-y: auto;
+            padding-bottom: 20px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+        }
+
+        .adm-nav::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .adm-nav::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 999px;
+        }
+
+        .form-control {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.875rem;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            transition: border-color .15s, box-shadow .15s;
+        }
+
+        .form-control:focus {
+            border-color: #0e1b38;
+            box-shadow: 0 0 0 3px rgba(14, 27, 56, 0.12);
         }
 
         .adm-brand {
@@ -117,8 +154,10 @@
         }
 
         .adm-nav a.active {
-            background: var(--teal);
-            color: #fff;
+            background: #162b56;
+            color: #fdb813;
+            border-left: 3px solid #fdb813;
+            padding-left: 11px;
         }
 
         .adm-badge {
