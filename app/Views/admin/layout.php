@@ -450,7 +450,7 @@
     <aside id="admSidebar" class="adm-sidebar">
         <a href="<?= base_url('admin') ?>" class="adm-brand">
             <img src="<?= base_url('assets/img/lopishop-logo.png') ?>" alt="LopiShop" width="30" height="30" style="border-radius:8px;display:block;flex-shrink:0;">
-            <span>Lopi<span style="color:#fb923c;">Shop</span> Admin</span>
+            <span>Lopi<span style="color:#fdb813;">Shop</span> Admin</span>
         </a>
         <nav class="adm-nav">
             <div class="adm-nav-sec">Utama</div>
@@ -481,6 +481,11 @@
             <a href="<?= base_url('admin/promos') ?>" class="<?= str_starts_with($cur, 'admin/promos') ? 'active' : '' ?>">
                 <i class="fa-solid fa-tags"></i> <?= $isSellerRole ? 'Promo & Voucher' : 'Banner & Voucher' ?>
             </a>
+            <?php if (!$isSellerRole): ?>
+                <a href="<?= base_url('admin/broadcast') ?>" class="<?= str_starts_with($cur, 'admin/broadcast') ? 'active' : '' ?>">
+                    <i class="fa-solid fa-bullhorn"></i> Notif Promo (APK)
+                </a>
+            <?php endif; ?>
             <a href="<?= base_url('admin/finance') ?>" class="<?= str_starts_with($cur, 'admin/finance') ? 'active' : '' ?>">
                 <i class="fa-solid fa-wallet"></i> <?= $isSellerRole ? 'Saldo & Tarik Dana' : 'Keuangan & Withdraw' ?>
             </a>

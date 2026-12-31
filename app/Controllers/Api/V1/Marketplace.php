@@ -823,14 +823,27 @@ class Marketplace extends BaseController
     public function notificationsSummary()
     {
         $db = Database::connect();
+        \App\Controllers\Admin\Broadcast::ensureTable($db);
         $userId = $this->requireAuthUserId($db);
+        $zoneId = (int)($this->request->getGet('zone_id') ?? 0);
+
+        $pb = $db->table('broadcast_notifications')->where('is_active', 1);
+        if ($zoneId > 0) {
+            $pb->groupStart()->where('target_zone_id', null)->orWhere('target_zone_id', $zoneId)->groupEnd();
+        }
+        $latestPromo = (clone $pb)->select('id')->orderBy('id', 'DESC')->get()->getRow();
+        $promoCount = (int)$pb->countAllResults();
+        $latestPromoId = $latestPromo ? (int)$latestPromo->id : 0;
+
         if ($userId <= 0) {
             return $this->response->setJSON([
-                'ok'             => true,
-                'unread_chats'   => 0,
-                'unpaid_orders'  => 0,
-                'shipped_orders' => 0,
-                'total_badge'    => 0,
+                'ok'              => true,
+                'unread_chats'    => 0,
+                'unpaid_orders'   => 0,
+                'shipped_orders'  => 0,
+                'promo_count'     => $promoCount,
+                'latest_promo_id' => $latestPromoId,
+                'total_badge'     => 0,
             ]);
         }
 
@@ -853,11 +866,32 @@ class Marketplace extends BaseController
             ->countAllResults();
 
         return $this->response->setJSON([
-            'ok'             => true,
-            'unread_chats'   => $unreadChats,
-            'unpaid_orders'  => $unpaidOrders,
-            'shipped_orders' => $shippedOrders,
-            'total_badge'    => $unreadChats + $unpaidOrders + $shippedOrders,
+            'ok'              => true,
+            'unread_chats'    => $unreadChats,
+            'unpaid_orders'   => $unpaidOrders,
+            'shipped_orders'  => $shippedOrders,
+            'promo_count'     => $promoCount,
+            'latest_promo_id' => $latestPromoId,
+            'total_badge'     => $unreadChats + $unpaidOrders + $shippedOrders,
         ]);
+    }
+
+    public function promoNotifications()
+    {
+        $db = Database::connect();
+        \App\Controllers\Admin\Broadcast::ensureTable($db);
+        $zoneId = (int)($this->request->getGet('zone_id') ?? 0);
+
+        $b = $db->table('broadcast_notifications bn')
+            ->select('bn.id, bn.title, bn.message, bn.badge, bn.voucher_code, bn.target_zone_id, bn.created_at, z.name as zone_name')
+            ->join('zones z', 'z.id = bn.target_zone_id', 'left')
+            ->where('bn.is_active', 1);
+
+        if ($zoneId > 0) {
+            $b->groupStart()->where('bn.target_zone_id', null)->orWhere('bn.target_zone_id', $zoneId)->groupEnd();
+        }
+
+        $rows = $b->orderBy('bn.id', 'DESC')->limit(30)->get()->getResultArray();
+        return $this->response->setJSON(['ok' => true, 'data' => $rows]);
     }
 }

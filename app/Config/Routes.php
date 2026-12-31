@@ -69,6 +69,7 @@ $routes->group('api', static function ($routes) {
         $routes->get('chat/(:num)/messages', 'Marketplace::chatMessages/$1');
         $routes->post('chat/(:num)/send', 'Marketplace::chatSend/$1');
         $routes->get('notifications/summary', 'Marketplace::notificationsSummary');
+        $routes->get('notifications/promos', 'Marketplace::promoNotifications');
     });
 });
 
@@ -120,6 +121,12 @@ $routes->group('admin', ['namespace' => 'App\Controllers\Admin'], static functio
     $routes->post('promos/voucher/save', 'Promo::saveVoucher');
     $routes->post('promos/voucher/(:num)/toggle', 'Promo::toggleVoucher/$1');
     $routes->post('promos/voucher/(:num)/delete', 'Promo::deleteVoucher/$1');
+
+    // Notifikasi Promo / Iklan In-App APK
+    $routes->get('broadcast', 'Broadcast::index');
+    $routes->post('broadcast/send', 'Broadcast::send');
+    $routes->post('broadcast/(:num)/toggle', 'Broadcast::toggle/$1');
+    $routes->post('broadcast/(:num)/delete', 'Broadcast::delete/$1');
 
     // Keuangan, Saldo Toko, Komisi & Withdraw + Laporan CSV
     $routes->get('finance', 'Finance::index');
