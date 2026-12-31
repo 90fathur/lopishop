@@ -120,7 +120,7 @@ class FcmService
             'android' => [
                 'priority'     => 'high',
                 'notification' => [
-                    'channel_id'              => 'lopishop_signature_sound_v1',
+                    'channel_id'              => 'lopishop_signature_sound_v2',
                     'sound'                   => 'lopishop_chime',
                     'default_sound'           => false,
                     'default_vibrate_timings' => true,
