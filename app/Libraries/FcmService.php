@@ -119,12 +119,14 @@ class FcmService
             'data'    => $stringData,
             'android' => [
                 'priority'     => 'high',
+                'ttl'          => '86400s',
                 'notification' => [
                     'channel_id'              => 'lopishop_signature_sound_v2',
                     'sound'                   => 'lopishop_chime',
                     'default_sound'           => false,
                     'default_vibrate_timings' => true,
                     'notification_priority'   => 'PRIORITY_MAX',
+                    'visibility'              => 'PUBLIC',
                 ],
             ],
         ]);
