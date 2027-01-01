@@ -607,12 +607,35 @@ class Marketplace extends BaseController
         $orderId = (int)$db->insertID();
 
         foreach ($resolvedItems as $ri) {
+            // Pengurangan stok atomik: cegah oversell saat banyak pemesan bersamaan (flash sale)
+            $db->table('products')
+                ->where('id', $ri['product_id'])
+                ->where('stock >=', $ri['qty'])
+                ->set('stock', 'stock - ' . $ri['qty'], false)
+                ->update();
+            if ($db->affectedRows() === 0) {
+                $db->transRollback();
+                return $this->response->setStatusCode(409)->setJSON([
+                    'ok'      => false,
+                    'message' => 'Stok produk "' . $ri['product_name'] . '" tidak mencukupi.',
+                ]);
+            }
+            if (!empty($ri['variant_id']) && $db->tableExists('product_variants')) {
+                $db->table('product_variants')
+                    ->where('id', (int)$ri['variant_id'])
+                    ->where('stock >=', $ri['qty'])
+                    ->set('stock', 'stock - ' . $ri['qty'], false)
+                    ->update();
+                if ($db->affectedRows() === 0) {
+                    $db->transRollback();
+                    return $this->response->setStatusCode(409)->setJSON([
+                        'ok'      => false,
+                        'message' => 'Stok varian "' . $ri['product_name'] . '" tidak mencukupi.',
+                    ]);
+                }
+            }
             $ri['order_id'] = $orderId;
             $db->table('order_items')->insert($ri);
-            $db->table('products')->where('id', $ri['product_id'])->set('stock', 'GREATEST(0, stock - ' . $ri['qty'] . ')', false)->update();
-            if (!empty($ri['variant_id']) && $db->tableExists('product_variants')) {
-                $db->table('product_variants')->where('id', (int)$ri['variant_id'])->set('stock', 'GREATEST(0, stock - ' . $ri['qty'] . ')', false)->update();
-            }
         }
 
         $db->table('shipments')->insert([
