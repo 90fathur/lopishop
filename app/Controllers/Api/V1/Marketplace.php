@@ -1068,4 +1068,33 @@ class Marketplace extends BaseController
 
         return $this->response->setJSON(['ok' => true]);
     }
+
+    public function deleteAccount()
+    {
+        $db = Database::connect();
+        $userId = $this->requireAuthUserId($db);
+        if ($userId <= 0) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => false, 'message' => 'Login diperlukan.']);
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $updateData = [
+            'name'       => 'Akun Dihapus #' . $userId,
+            'email'      => 'deleted_' . $userId . '_' . time() . '@lopishop.invalid',
+            'google_id'  => null,
+            'avatar_url' => null,
+            'phone'      => null,
+            'status'     => 'inactive',
+            'updated_at' => $now,
+        ];
+        if ($db->fieldExists('fcm_token', 'users')) {
+            $updateData['fcm_token'] = null;
+        }
+        $db->table('users')->where('id', $userId)->update($updateData);
+
+        return $this->response->setJSON([
+            'ok'      => true,
+            'message' => 'Akun Anda berhasil dihapus dari LopiShop.',
+        ]);
+    }
 }
